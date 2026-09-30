@@ -2,7 +2,8 @@ import uuid
 import datetime
 from app.db.base import Base
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import ForeignKey, String, DateTime, func
+from sqlalchemy import ForeignKey, String, DateTime, func, true
+
 
 class User(Base):
     __tablename__ = 'users'
@@ -10,5 +11,5 @@ class User(Base):
     email:Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash:Mapped[str] = mapped_column(String(255))
     remnawave_uuid:Mapped[uuid.UUID|None] = mapped_column(unique=True)
-    is_active:Mapped[bool]
+    is_active:Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at:Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

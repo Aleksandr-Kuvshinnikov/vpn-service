@@ -6,7 +6,7 @@ class AppError(Exception):
 
 
 
-class UserAlready(AppError):
+class UserAlreadyExists(AppError):
     pass
 
 

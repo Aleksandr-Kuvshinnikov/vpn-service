@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     jwt_algorithm:str
     access_token_ttl_minutes:int
     refresh_token_ttl_days:int
+    cookie_secure: bool = False
 
     @property
     def database_url(self) -> str:

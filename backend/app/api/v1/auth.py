@@ -1,9 +1,9 @@
-from fastapi import APIRouter, status, Depends
+from fastapi import APIRouter, status, Depends, Cookie
 from fastapi.responses import Response
 from app.schemas.auth import TokenResponse, RegisterRequest, LoginRequest
 from app.core.config import settings
 from app.api.deps import get_auth_service
-from app.services.auth import AuthService
+from app.services.auth import AuthService, TokenPair
 
 router = APIRouter(prefix='/auth', tags=['auth'])
 
@@ -48,5 +48,32 @@ async def login(
     set_refresh_cookie(response, tokens.refresh_token)
 
     return TokenResponse(access_token=tokens.access_token)
+
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh(
+    response: Response,
+    refresh_token: str | None = Cookie(default=None),
+    service: AuthService = Depends(get_auth_service),
+) -> TokenResponse:
+
+    tokens = await service.refresh(refresh_token)
+
+    set_refresh_cookie(response, tokens.refresh_token)
+
+    return TokenResponse(access_token=tokens.access_token)
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    response: Response,
+    refresh_token: str | None = Cookie(default=None),
+    service: AuthService = Depends(get_auth_service),
+) -> None:
+
+    await service.logout(refresh_token)
+    response.delete_cookie(key="refresh_token", path="/api/v1/auth")
+
+    return None
 
 

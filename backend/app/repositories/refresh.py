@@ -1,7 +1,6 @@
 import datetime
 from app.models.refresh_token import Refresh
-from pydantic import BaseModel
-
+from sqlalchemy import select
 
 class RefreshTokenRepository:
 
@@ -18,4 +17,9 @@ class RefreshTokenRepository:
         return token
 
 
+    async def get_by_hash(self, token_hash: str) -> Refresh|None:
+        return await self.session.scalar(select(Refresh).where(Refresh.token_hash == token_hash))
 
+    async def revoke(self, token: Refresh) -> None:
+        token.revoked_at = datetime.datetime.now(datetime.timezone.utc)
+        await self.session.flush()

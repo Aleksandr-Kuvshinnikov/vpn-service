@@ -10,6 +10,8 @@ from app.core.security import (hash_password, create_access_token, generate_refr
                                hash_refresh_token, verify_password)
 
 from app.models.user import User
+from app.api.errors import InvalidToken
+
 
 class TokenPair(BaseModel):
     access_token: str
@@ -65,4 +67,40 @@ class AuthService:
         await self.session.commit()
         return tokens
 
+    async def refresh(self, raw: str | None) -> TokenPair:
 
+        if raw is None:
+            raise InvalidToken()
+
+        token = await self.refresh_tokens_repo.get_by_hash(hash_refresh_token(raw))
+
+        if token is None:
+            raise InvalidToken()
+
+        if token.revoked_at is not None or token.expires_at <= datetime.now(timezone.utc):
+            raise InvalidToken()
+
+        user = await self.users_repo.get_by_id(token.user_id)
+
+        if user is None or not user.is_active:
+            raise InvalidToken()
+
+        await self.refresh_tokens_repo.revoke(token)
+
+        tokens = await self.issue_tokens(user)
+        await self.session.commit()
+
+        return tokens
+
+    async def logout(self, raw: str|None) -> None:
+        if raw is None:
+            return
+
+        token = await self.refresh_tokens_repo.get_by_hash(token_hash=hash_refresh_token(raw))
+        if token is None or token.revoked_at is not None:
+            return
+        await self.refresh_tokens_repo.revoke(token)
+        await self.session.commit()
+
+
+        

@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.user import User
 from sqlalchemy import select
 
-
+from datetime import datetime
 
 
 
@@ -25,5 +25,13 @@ class UserRepository:
         await self.session.flush()
         return user
 
+
+    async def attach_remnawave(self, user: User, remnawave_id: int) -> None:
+        user.remnawave_id = remnawave_id
+        await self.session.flush()
+
+    async def mark_trial_used(self, user: User, at: datetime) -> None:
+        user.trial_used_at = at
+        await self.session.flush()
 
 

@@ -3,13 +3,14 @@ from app.api.v1.router import api_router
 from contextlib import asynccontextmanager
 from app.db.session import engine
 from app.api.errors import register_exceptions_handlers
-
-
+from app.integrations.remnawave.client import create_remnawave_http
+from app.core.config import settings
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Освобождает пул соеденения с бд"""
+    app.state.remnawave_http = create_remnawave_http(settings)
     yield
+    await app.state.remnawave_http.aclose()
     await engine.dispose()
 
 

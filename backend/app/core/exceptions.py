@@ -17,3 +17,10 @@ class InvalidCredentials(AppError):
 
 class InvalidToken(AppError):
     pass
+
+class TrialAlreadyUsed(AppError):
+    pass
+
+class SubscriptionNotFound(AppError):
+    pass
+

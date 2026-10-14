@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     access_token_ttl_minutes:int
     refresh_token_ttl_days:int
     cookie_secure: bool = False
+    remnawave_base_url: str
+    remnawave_api_token: str
+    remnawave_squad_uuid: str
+    remnawave_timeout: float = 10.0
+    trial_days: int = 5
 
     @property
     def database_url(self) -> str:

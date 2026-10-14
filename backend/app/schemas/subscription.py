@@ -1,7 +1,6 @@
 from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict
-
-
 
 
 class SubscriptionRead(BaseModel):

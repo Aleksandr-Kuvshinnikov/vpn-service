@@ -1,33 +1,25 @@
 from pathlib import Path
 
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-
-
 
 BASE_DIR = Path(__file__).resolve().parents[3]
 
 
-ENV_PATH = BASE_DIR / '.env'
+ENV_PATH = BASE_DIR / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=ENV_PATH,
-        env_file_encoding='utf-8',
-        extra='ignore'
-    )
+    model_config = SettingsConfigDict(env_file=ENV_PATH, env_file_encoding="utf-8", extra="ignore")
 
     db_host: str
     db_port: int = 5432
     db_user: str
     db_password: str
     db_name: str
-    jwt_secret:str
-    jwt_algorithm:str
-    access_token_ttl_minutes:int
-    refresh_token_ttl_days:int
+    jwt_secret: str
+    jwt_algorithm: str
+    access_token_ttl_minutes: int
+    refresh_token_ttl_days: int
     cookie_secure: bool = False
     remnawave_base_url: str
     remnawave_api_token: str
@@ -43,8 +35,4 @@ class Settings(BaseSettings):
         )
 
 
-
 settings = Settings()
-
-
-

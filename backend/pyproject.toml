@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle: базовый стиль
+    "F",        # pyflakes: неиспользуемые импорты, пустые f-строки, необъявленные имена
+    "I",        # сортировка импортов
+    "B",        # bugbear: типичные баги
+    "UP",       # pyupgrade: современный синтаксис (dict | None вместо Optional)
+    "ASYNC",    # ошибки в async-коде
+    "RUF",      # собственные правила ruff, включая забытые корутины
+]
+ignore = ["B008"]  # Depends() в аргументах по умолчанию — нормальный паттерн FastAPI

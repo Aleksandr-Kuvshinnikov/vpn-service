@@ -1,16 +1,22 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 from pydantic import BaseModel
-from app.core.config import settings
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.repositories.user import UserRepository
-from app.repositories.refresh import RefreshTokenRepository
-from app.core.exceptions import InvalidCredentials, UserAlreadyExists
-from app.core.security import (hash_password, create_access_token, generate_refresh_token,
-                               hash_refresh_token, verify_password)
 
-from app.models.user import User
 from app.api.errors import InvalidToken
+from app.core.config import settings
+from app.core.exceptions import InvalidCredentials, UserAlreadyExists
+from app.core.security import (
+    create_access_token,
+    generate_refresh_token,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
+from app.models.user import User
+from app.repositories.refresh import RefreshTokenRepository
+from app.repositories.user import UserRepository
 
 
 class TokenPair(BaseModel):
@@ -24,8 +30,6 @@ class AuthService:
         self.users_repo = UserRepository(session)
         self.refresh_tokens_repo = RefreshTokenRepository(session)
 
-
-
     async def register(self, email: str, password: str) -> TokenPair:
 
         fix_email = email.lower().strip()
@@ -38,8 +42,7 @@ class AuthService:
 
         except IntegrityError:
             await self.session.rollback()
-            raise UserAlreadyExists()
-
+            raise UserAlreadyExists() from None
 
         tokens = await self.issue_tokens(user_db)
         await self.session.commit()
@@ -49,8 +52,10 @@ class AuthService:
         access = create_access_token(user_id=user.id)
         raw = generate_refresh_token()
 
-        expires_at = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_ttl_days)
-        await self.refresh_tokens_repo.create(user_id=user.id, token_hash= hash_refresh_token(raw), expires_at=expires_at)
+        expires_at = datetime.now(UTC) + timedelta(days=settings.refresh_token_ttl_days)
+        await self.refresh_tokens_repo.create(
+            user_id=user.id, token_hash=hash_refresh_token(raw), expires_at=expires_at
+        )
 
         return TokenPair(access_token=access, refresh_token=raw)
 
@@ -60,7 +65,11 @@ class AuthService:
 
         db_user = await self.users_repo.get_by_email(email=fix_email)
 
-        if db_user is None or not verify_password(password=password, password_hash=db_user.password_hash) or db_user.is_active == False:
+        if (
+            db_user is None
+            or not verify_password(password=password, password_hash=db_user.password_hash)
+            or not db_user.is_active
+        ):
             raise InvalidCredentials()
 
         tokens = await self.issue_tokens(db_user)
@@ -77,7 +86,7 @@ class AuthService:
         if token is None:
             raise InvalidToken()
 
-        if token.revoked_at is not None or token.expires_at <= datetime.now(timezone.utc):
+        if token.revoked_at is not None or token.expires_at <= datetime.now(UTC):
             raise InvalidToken()
 
         user = await self.users_repo.get_by_id(token.user_id)
@@ -92,7 +101,7 @@ class AuthService:
 
         return tokens
 
-    async def logout(self, raw: str|None) -> None:
+    async def logout(self, raw: str | None) -> None:
         if raw is None:
             return
 
@@ -101,6 +110,3 @@ class AuthService:
             return
         await self.refresh_tokens_repo.revoke(token)
         await self.session.commit()
-
-
-        

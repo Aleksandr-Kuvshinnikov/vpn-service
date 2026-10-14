@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.core.config import settings
 from app.integrations.remnawave.client import RemnawaveClient, create_remnawave_http
@@ -12,7 +12,7 @@ async def main() -> None:
     async with create_remnawave_http(settings) as http:
         client = RemnawaveClient(http)
         squads = [settings.remnawave_squad_uuid]
-        expire_at = datetime.now(timezone.utc) + timedelta(days=1)
+        expire_at = datetime.now(UTC) + timedelta(days=1)
 
         # 1. создать
         user = await client.create_user(USERNAME, expire_at, squads)

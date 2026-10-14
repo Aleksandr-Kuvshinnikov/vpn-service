@@ -1,12 +1,11 @@
 import datetime
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-
-
 
 
 class LoginRequest(BaseModel):
@@ -16,7 +15,7 @@ class LoginRequest(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
-    token_type: str = 'bearer'
+    token_type: str = "bearer"
 
 
 class UserRead(BaseModel):
@@ -25,4 +24,3 @@ class UserRead(BaseModel):
     is_active: bool
     created_at: datetime.datetime
     model_config = ConfigDict(from_attributes=True)
-

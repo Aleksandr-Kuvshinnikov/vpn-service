@@ -1,3 +1,5 @@
+"""FastAPI-зависимости: сервисы, текущий пользователь и клиент Remnawave."""
+
 from fastapi import Depends
 from fastapi.requests import Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -17,6 +19,7 @@ bearer = HTTPBearer(auto_error=False)
 
 
 async def get_auth_service(session: AsyncSession = Depends(get_session)) -> AuthService:
+    """Создаёт `AuthService` на сессии текущего запроса."""
     return AuthService(session)
 
 
@@ -24,7 +27,23 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     session: AsyncSession = Depends(get_session),
 ) -> User:
+    """Определяет текущего пользователя по access-токену из заголовка Authorization.
 
+    `HTTPBearer` создан с `auto_error=False`, чтобы отсутствие заголовка давало
+    тот же `InvalidToken` (401 с `WWW-Authenticate`), что и невалидный токен.
+    Заблокированный пользователь отклоняется так же, как несуществующий.
+
+    Args:
+        credentials: Bearer-учётные данные из заголовка, если он передан.
+        session: Сессия БД текущего запроса.
+
+    Returns:
+        Активный пользователь, которому принадлежит токен.
+
+    Raises:
+        InvalidToken: Заголовка нет, токен невалиден/просрочен, пользователь
+            не найден или деактивирован.
+    """
     if credentials is None:
         raise InvalidToken()
 
@@ -39,6 +58,11 @@ async def get_current_user(
 
 
 def get_remnawave_client(request: Request) -> RemnawaveClient:
+    """Создаёт `RemnawaveClient` поверх общего HTTP-клиента из `app.state`.
+
+    HTTP-клиент один на приложение (создаётся в lifespan), а сам
+    `RemnawaveClient` лёгкий и создаётся на каждый запрос.
+    """
     return RemnawaveClient(request.app.state.remnawave_http)
 
 
@@ -46,4 +70,5 @@ def get_subscription_service(
     session: AsyncSession = Depends(get_session),
     remnawave: RemnawaveClient = Depends(get_remnawave_client),
 ) -> SubscriptionService:
+    """Собирает `SubscriptionService` из сессии запроса, клиента Remnawave и настроек."""
     return SubscriptionService(session, remnawave, settings)

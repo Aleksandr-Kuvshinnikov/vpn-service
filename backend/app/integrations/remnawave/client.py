@@ -1,3 +1,5 @@
+"""Асинхронный HTTP-клиент панели Remnawave и фабрика для него."""
+
 from datetime import UTC, datetime
 
 import httpx
@@ -14,6 +16,17 @@ from app.integrations.remnawave.schemas import RemnawaveUser
 
 
 def create_remnawave_http(settings: Settings) -> httpx.AsyncClient:
+    """Создаёт настроенный httpx-клиент для обращения к API Remnawave.
+
+    Базовый URL, Bearer-токен и таймаут берутся из настроек, поэтому
+    `RemnawaveClient` работает только с относительными путями.
+
+    Args:
+        settings: Настройки приложения.
+
+    Returns:
+        Незакрытый `httpx.AsyncClient`; закрывать его должен владелец (lifespan).
+    """
     return httpx.AsyncClient(
         base_url=settings.remnawave_base_url,
         headers={"Authorization": f"Bearer {settings.remnawave_api_token}"},
@@ -22,10 +35,45 @@ def create_remnawave_http(settings: Settings) -> httpx.AsyncClient:
 
 
 class RemnawaveClient:
+    """Тонкая обёртка над REST API Remnawave.
+
+    Не содержит бизнес-логики: переводит вызовы в HTTP-запросы, а ответы
+    панели — в `RemnawaveUser`. Все ошибки панели и сети приводятся к
+    исключениям из `app.integrations.remnawave.exceptions`, чтобы сервисы
+    не зависели от httpx.
+    """
+
     def __init__(self, http: httpx.AsyncClient) -> None:
+        """Сохраняет готовый HTTP-клиент.
+
+        Args:
+            http: Клиент из `create_remnawave_http`; передаётся снаружи,
+                чтобы его можно было подменить в тестах.
+        """
         self._http = http
 
     async def _request(self, method: str, path: str, json: dict | None = None) -> dict:
+        """Выполняет запрос к панели и возвращает содержимое поля `response`.
+
+        Единая точка обработки ошибок: статус и `errorCode` из тела ответа
+        отображаются на типизированные исключения. Ответы 5xx и сетевые сбои
+        считаются недоступностью панели, а не ошибкой запроса.
+
+        Args:
+            method: HTTP-метод.
+            path: Путь относительно базового URL клиента.
+            json: Тело запроса, если оно нужно.
+
+        Returns:
+            Содержимое поля `response` из JSON-ответа панели.
+
+        Raises:
+            RemnawaveUnavailable: Таймаут, сетевая ошибка или ответ 5xx.
+            RemnawaveAuthError: Панель ответила 401 или 403 (неверный токен).
+            RemnawaveNotFound: Панель ответила 404.
+            RemnawaveConflict: Панель вернула 400 с errorCode A019.
+            RemnawaveError: Прочие 4xx или ответ неожиданного формата.
+        """
         try:
             resp = await self._http.request(method, path, json=json)
 
@@ -66,18 +114,64 @@ class RemnawaveClient:
             raise RemnawaveError("Unexpected response format from Remnawave") from e
 
     async def get_user(self, user_id: int) -> RemnawaveUser:
+        """Возвращает пользователя панели по его ID.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+
+        Returns:
+            Пользователь из панели.
+
+                            Raises:
+                                RemnawaveNotFound: Пользователь не найден в панели.
+                                RemnawaveUnavailable: Панель недоступна.
+        """
         data = await self._request("GET", f"/api/users/{user_id}")
         return RemnawaveUser.model_validate(data)
 
     async def get_user_by_username(self, username: str) -> RemnawaveUser:
+        """Возвращает пользователя панели по username.
 
+        Нужен для идемпотентности: username детерминированно строится из ID
+        пользователя (`user_{id}`), поэтому уже созданного в панели
+        пользователя можно найти без хранения его ID в панели отдельно.
+
+        Args:
+            username: Username в Remnawave.
+
+        Returns:
+            Пользователь из панели.
+
+        Raises:
+            RemnawaveNotFound: Пользователь с таким username не найден.
+            RemnawaveUnavailable: Панель недоступна.
+        """
         user_data = await self._request("GET", f"/api/users/by-username/{username}")
         return RemnawaveUser.model_validate(user_data)
 
     async def create_user(
         self, username: str, expire_at: datetime, squad_uuids: list[str]
     ) -> RemnawaveUser:
+        """Создаёт пользователя в панели с заданным сроком подписки.
 
+        Дата передаётся в UTC в формате с суффиксом `Z`, как ожидает панель.
+        Повторное создание с тем же username панель отклоняет, что позволяет
+        вызывающему коду безопасно повторять операцию.
+
+        Args:
+            username: Username в панели (для идемпотентности — `user_{id}`).
+            expire_at: Дата окончания подписки; должна быть timezone-aware,
+                иначе `astimezone` сочтёт её локальной.
+            squad_uuids: UUID внутренних сквадов, к которым привязывается пользователь.
+
+        Returns:
+            Созданный пользователь.
+
+        Raises:
+            RemnawaveConflict: Пользователь с таким username уже существует.
+            RemnawaveAuthError: Неверный токен панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
         expire_at_str = expire_at.astimezone(UTC).isoformat().replace("+00:00", "Z")
         new_user = await self._request(
             "POST",
@@ -92,7 +186,21 @@ class RemnawaveClient:
         return RemnawaveUser.model_validate(new_user)
 
     async def extend(self, user_id: int, days: int) -> RemnawaveUser:
+        """Продлевает подписку пользователя в Remnawave на указанное число дней.
 
+        Отсчёт идёт от текущей даты окончания, а не от сегодня.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+            days: На сколько дней продлить.
+
+        Returns:
+            Обновлённый пользователь из панели.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
         data = await self._request(
             "POST",
             f"/api/users/{user_id}/actions/extend",
@@ -102,7 +210,22 @@ class RemnawaveClient:
         return RemnawaveUser.model_validate(data)
 
     async def update_expire_at(self, user_id: int, expire_at: datetime) -> RemnawaveUser:
+        """Устанавливает точную дату окончания подписки пользователя.
 
+        В отличие от `extend`, задаёт абсолютное значение, а не прибавку, —
+        подходит для возобновления истёкшей подписки от «сейчас».
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+            expire_at: Новая дата окончания; должна быть timezone-aware.
+
+        Returns:
+            Обновлённый пользователь из панели.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
         expire_at_str = expire_at.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
         data = await self._request(
@@ -117,13 +240,30 @@ class RemnawaveClient:
         return RemnawaveUser.model_validate(data)
 
     async def enable(self, user_id: int) -> None:
+        """Включает пользователя в панели, возвращая ему доступ к VPN.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
         await self._request(
             "POST",
             f"/api/users/{user_id}/actions/enable",
         )
 
     async def disable(self, user_id: int) -> None:
+        """Отключает пользователя в панели, не удаляя его и срок подписки.
 
+        Args:
+            user_id: ID пользователя в Remnawave.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
         await self._request(
             "POST",
             f"/api/users/{user_id}/actions/disable",

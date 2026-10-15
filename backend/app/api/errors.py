@@ -1,3 +1,5 @@
+"""Обработчики доменных исключений: перевод в HTTP-ответы с единым форматом `detail`."""
+
 import logging
 
 from fastapi import FastAPI, Request, status
@@ -16,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 async def user_already_exists_handler(request: Request, exc: UserAlreadyExists) -> JSONResponse:
-
+    """Возвращает 409: пользователь с таким email уже зарегистрирован."""
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT,
         content={"detail": "User already exists"},
@@ -24,7 +26,11 @@ async def user_already_exists_handler(request: Request, exc: UserAlreadyExists) 
 
 
 async def invalid_credentials_handler(request: Request, exc: InvalidCredentials) -> JSONResponse:
+    """Возвращает 401 при неверной паре email/пароль.
 
+    Сообщение одинаково для «нет такого email», «неверный пароль» и
+    «пользователь заблокирован», чтобы не раскрывать, зарегистрирован ли email.
+    """
     return JSONResponse(
         status_code=status.HTTP_401_UNAUTHORIZED,
         content={"detail": "Invalid password or email"},
@@ -32,7 +38,11 @@ async def invalid_credentials_handler(request: Request, exc: InvalidCredentials)
 
 
 async def invalid_token_handler(request: Request, exc: InvalidToken) -> JSONResponse:
+    """Возвращает 401 с заголовком `WWW-Authenticate: Bearer` при плохом токене.
 
+    Одно сообщение на все причины (нет токена, просрочен, отозван), чтобы
+    клиент не мог по тексту отличить их друг от друга.
+    """
     return JSONResponse(
         status_code=status.HTTP_401_UNAUTHORIZED,
         content={"detail": "Invalid or expired token"},
@@ -41,12 +51,14 @@ async def invalid_token_handler(request: Request, exc: InvalidToken) -> JSONResp
 
 
 async def trial_already_used(request: Request, exc: TrialAlreadyUsed) -> JSONResponse:
+    """Возвращает 409: пробный период уже был активирован."""
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT, content={"detail": "Trial already used"}
     )
 
 
 async def subscription_not_found(request: Request, exc: SubscriptionNotFound) -> JSONResponse:
+    """Возвращает 404: у пользователя ещё нет подписки в Remnawave."""
     return JSONResponse(
         status_code=status.HTTP_404_NOT_FOUND,
         content={"detail": "Subscription not found"},
@@ -54,6 +66,11 @@ async def subscription_not_found(request: Request, exc: SubscriptionNotFound) ->
 
 
 async def remnawave_error(request: Request, exc: RemnawaveError) -> JSONResponse:
+    """Возвращает 503 на любую ошибку панели Remnawave.
+
+    Подробности пишутся только в лог: клиенту не нужно знать про внутреннюю
+    интеграцию, токены и коды ошибок панели.
+    """
     logger.error("Remnawave error: %r", exc)
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -62,6 +79,11 @@ async def remnawave_error(request: Request, exc: RemnawaveError) -> JSONResponse
 
 
 def register_exceptions_handlers(app: FastAPI) -> None:
+    """Регистрирует все обработчики исключений в приложении.
+
+    Args:
+        app: Экземпляр FastAPI, в который добавляются обработчики.
+    """
     app.add_exception_handler(UserAlreadyExists, user_already_exists_handler)
     app.add_exception_handler(InvalidCredentials, invalid_credentials_handler)
     app.add_exception_handler(InvalidToken, invalid_token_handler)

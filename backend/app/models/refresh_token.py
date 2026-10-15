@@ -1,3 +1,5 @@
+"""ORM-модель refresh-токена."""
+
 import datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, func
@@ -7,6 +9,17 @@ from app.db.base import Base
 
 
 class Refresh(Base):
+    """Выданный refresh-токен пользователя.
+
+    Сам токен не хранится — только его SHA-256 хеш. Токены не удаляются, а
+    помечаются отозванными, чтобы сохранялась история.
+
+    Attributes:
+        token_hash: Hex SHA-256 от исходного токена (64 символа), уникален.
+        expires_at: Момент, после которого токен недействителен.
+        revoked_at: Когда токен отозван (при ротации или выходе); None — не отозван.
+    """
+
     __tablename__ = "refresh_tokens"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)

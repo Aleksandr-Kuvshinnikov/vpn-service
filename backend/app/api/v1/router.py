@@ -1,3 +1,5 @@
+"""Корневой роутер API версии v1: объединяет роутеры всех разделов."""
+
 from fastapi import APIRouter
 
 from app.api.v1 import auth, health, subscriptions, users

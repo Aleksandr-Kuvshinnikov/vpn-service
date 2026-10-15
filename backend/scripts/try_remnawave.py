@@ -1,3 +1,9 @@
+"""Ручной сценарий: smoke-проверка `RemnawaveClient` против реальной панели.
+
+Создаёт в панели пользователя `test_backend_1`, поэтому повторный запуск
+упадёт на первом шаге с `RemnawaveConflict`, пока пользователь не удалён.
+"""
+
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -9,6 +15,11 @@ USERNAME = "test_backend_1"
 
 
 async def main() -> None:
+    """Последовательно проверяет основные методы клиента и печатает результаты.
+
+    Шаги: создание, повторное создание (должен быть конфликт), поиск по
+    username, продление на 7 дней, отключение.
+    """
     async with create_remnawave_http(settings) as http:
         client = RemnawaveClient(http)
         squads = [settings.remnawave_squad_uuid]

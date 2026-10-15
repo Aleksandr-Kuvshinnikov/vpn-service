@@ -1,5 +1,7 @@
+"""Декларативная база SQLAlchemy."""
+
 from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    pass
+    """Общий базовый класс всех ORM-моделей; его metadata использует Alembic."""

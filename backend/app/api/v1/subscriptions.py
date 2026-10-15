@@ -1,3 +1,5 @@
+"""Эндпоинты подписки текущего пользователя."""
+
 from fastapi import APIRouter, Depends, status
 
 from app.api.deps import get_current_user, get_subscription_service
@@ -13,6 +15,14 @@ async def get_sub(
     user: User = Depends(get_current_user),
     service: SubscriptionService = Depends(get_subscription_service),
 ):
+    """Возвращает текущую подписку пользователя из Remnawave.
+
+    Данные запрашиваются из панели при каждом вызове, в нашей БД они не хранятся.
+
+    Raises:
+        SubscriptionNotFound: Подписка ещё не создавалась (404).
+        RemnawaveError: Панель недоступна (503).
+    """
     return await service.get_subscription(user)
 
 
@@ -21,4 +31,10 @@ async def activate_trial(
     user: User = Depends(get_current_user),
     service: SubscriptionService = Depends(get_subscription_service),
 ):
+    """Активирует пробный период; доступен каждому пользователю один раз.
+
+    Raises:
+        TrialAlreadyUsed: Пробный период уже использован (409).
+        RemnawaveError: Панель недоступна (503).
+    """
     return await service.start_trial(user)

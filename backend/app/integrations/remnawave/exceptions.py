@@ -1,18 +1,21 @@
+"""Исключения интеграции с Remnawave."""
+
+
 class RemnawaveError(Exception):
-    pass
+    """Базовая ошибка взаимодействия с панелью Remnawave."""
 
 
 class RemnawaveUnavailable(RemnawaveError):  # таймаут, нет связи, 5xx
-    pass
+    """Панель недоступна: таймаут, сетевая ошибка или ответ 5xx."""
 
 
 class RemnawaveAuthError(RemnawaveError):  # 401/403 — неверный токен
-    pass
+    """Панель отклонила токен (401/403)."""
 
 
 class RemnawaveNotFound(RemnawaveError):  # 404
-    pass
+    """Запрошенный объект не найден в панели (404)."""
 
 
 class RemnawaveConflict(RemnawaveError):  # username уже существует (A019)
-    pass
+    """Пользователь с таким username уже существует в панели (errorCode A019)."""

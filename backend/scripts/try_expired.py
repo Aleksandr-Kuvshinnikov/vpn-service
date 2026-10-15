@@ -1,3 +1,8 @@
+"""Ручной сценарий: проверяет, как панель ведёт себя при истечении и возобновлении подписки.
+
+Запускается вручную против реальной панели и создаёт там пользователя `test_expired`.
+"""
+
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -11,7 +16,21 @@ USERNAME = "test_expired"
 async def wait_status(
     client: RemnawaveClient, user_id: int, expected: str, max_wait: int = 120
 ) -> str:
-    """Опрашивает панель каждые 10 секунд, пока статус не станет expected."""
+    """Опрашивает панель каждые 10 секунд, пока статус не станет expected.
+
+    Нужен, потому что панель обновляет статус с задержкой, а не в момент
+    изменения `expire_at`. Прогресс печатается в консоль.
+
+    Args:
+        client: Клиент Remnawave.
+        user_id: ID пользователя в панели.
+        expected: Статус, которого нужно дождаться (например, `EXPIRED`).
+        max_wait: Сколько секунд ждать максимум.
+
+    Returns:
+        Последний полученный статус; он может отличаться от `expected`,
+        если время ожидания вышло.
+    """
     for waited in range(0, max_wait + 1, 10):
         u = await client.get_user(user_id)
         print(f"  [{waited:>3}s] status={u.status} expire_at={u.expire_at}")
@@ -22,6 +41,13 @@ async def wait_status(
 
 
 async def main() -> None:
+    """Прогоняет сценарий истечения подписки и её возобновления.
+
+    Шаги: создать (или найти) тестового пользователя, поставить срок на
+    минуту вперёд и дождаться EXPIRED, затем выставить срок в будущее и
+    проверить, что панель сама вернула статус ACTIVE. Это подтверждает
+    ветку «подписка истекла» из `SubscriptionService.grant_access`.
+    """
     http = create_remnawave_http(settings)
     client = RemnawaveClient(http)
     now = datetime.now(UTC)

@@ -1,3 +1,5 @@
+"""Сервис подписок: выдача и продление доступа через Remnawave."""
+
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,15 +14,42 @@ from app.repositories.user import UserRepository
 
 
 class SubscriptionService:
-    def __init__(self, session: AsyncSession, remnawave: RemnawaveClient, settings: Settings):
+    """Бизнес-логика подписок.
 
+    Источник истины по подписке — Remnawave; в нашей БД хранится только связь
+    пользователя с записью панели и отметка о пробном периоде. Сервис владеет
+    транзакцией: репозитории делают flush, commit выполняется здесь.
+    """
+
+    def __init__(self, session: AsyncSession, remnawave: RemnawaveClient, settings: Settings):
+        """Создаёт сервис.
+
+        Args:
+            session: Сессия БД текущего запроса.
+            remnawave: Клиент панели Remnawave.
+            settings: Настройки (длительность триала, UUID сквада).
+        """
         self.session = session
         self.users = UserRepository(session)
         self.remnawave = remnawave
         self.settings = settings
 
     async def start_trial(self, user: User) -> RemnawaveUser:
+        """Активирует пробный период пользователя.
 
+        Доступ выдаётся в панели до фиксации отметки в БД. Если панель
+        упадёт, отметка не сохранится и пользователь сможет повторить попытку.
+
+        Args:
+            user: Пользователь, запросивший триал.
+
+        Returns:
+            Пользователь панели с датой окончания триала.
+
+        Raises:
+            TrialAlreadyUsed: Пробный период уже использовался.
+            RemnawaveError: Ошибка при обращении к панели.
+        """
         now = datetime.now(UTC)
 
         if user.trial_used_at is not None:
@@ -35,7 +64,31 @@ class SubscriptionService:
         return rw_user
 
     async def grant_access(self, user: User, days: int) -> RemnawaveUser:
+        """Выдаёт или продлевает доступ пользователя на указанное число дней.
 
+        Три ветки:
+        1. Пользователя нет в панели — создаётся. Идемпотентность обеспечена
+           детерминированным username `user_{id}`: если запись уже есть
+           (например, прошлый вызов упал до `attach_remnawave`), конфликт
+           разрешается поиском по username, дубликат не создаётся.
+        2. Подписка действует (`expire_at` в будущем) — срок продлевается
+           от текущей даты окончания.
+        3. Подписка истекла — новая дата считается от «сейчас», чтобы
+           не выдавать доступ «задним числом».
+
+        Действие определяется сравнением `expire_at` с текущим временем, а не
+        по `status`: статус в панели обновляется с задержкой.
+
+        Args:
+            user: Пользователь, которому выдаётся доступ.
+            days: На сколько дней выдать или продлить доступ.
+
+        Returns:
+            Пользователь панели после изменений.
+
+        Raises:
+            RemnawaveError: Ошибка при обращении к панели.
+        """
         now = datetime.now(UTC)
 
         if user.remnawave_id is None:
@@ -60,7 +113,18 @@ class SubscriptionService:
         return await self.remnawave.update_expire_at(rw_user.id, now + timedelta(days=days))
 
     async def get_subscription(self, user: User) -> RemnawaveUser:
+        """Возвращает актуальное состояние подписки из панели.
 
+        Args:
+            user: Пользователь, чью подписку нужно получить.
+
+        Returns:
+            Пользователь панели со статусом, сроком и ссылкой подписки.
+
+        Raises:
+            SubscriptionNotFound: Пользователь ещё не создан в Remnawave.
+            RemnawaveError: Ошибка при обращении к панели.
+        """
         if user.remnawave_id is None:
             raise SubscriptionNotFound()
 

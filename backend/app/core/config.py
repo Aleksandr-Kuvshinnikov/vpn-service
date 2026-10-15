@@ -1,3 +1,5 @@
+"""Настройки приложения, читаемые из переменных окружения и файла `.env`."""
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,6 +11,23 @@ ENV_PATH = BASE_DIR / ".env"
 
 
 class Settings(BaseSettings):
+    """Конфигурация приложения.
+
+    Значения берутся из переменных окружения, а при их отсутствии — из `.env`
+    в корне репозитория. Лишние переменные игнорируются. Поля без значения
+    по умолчанию обязательны: приложение не стартует без них.
+
+    Attributes:
+        access_token_ttl_minutes: Время жизни access-токена в минутах.
+        refresh_token_ttl_days: Время жизни refresh-токена в днях (и его cookie).
+        cookie_secure: Ставить ли cookie с флагом Secure; в разработке по HTTP выключен.
+        remnawave_base_url: Базовый URL панели Remnawave.
+        remnawave_api_token: Bearer-токен для API панели.
+        remnawave_squad_uuid: UUID внутреннего сквада, в который попадают новые пользователи.
+        remnawave_timeout: Таймаут запросов к панели, секунды.
+        trial_days: Длительность пробного периода в днях.
+    """
+
     model_config = SettingsConfigDict(env_file=ENV_PATH, env_file_encoding="utf-8", extra="ignore")
 
     db_host: str
@@ -29,6 +48,7 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
+        """Собирает асинхронный DSN PostgreSQL (драйвер asyncpg) из полей БД."""
         return (
             f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
             f"@{self.db_host}:{self.db_port}/{self.db_name}"

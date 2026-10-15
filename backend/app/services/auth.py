@@ -1,3 +1,5 @@
+"""Сервис аутентификации: регистрация, вход, ротация и отзыв refresh-токенов."""
+
 from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel
@@ -20,18 +22,51 @@ from app.repositories.user import UserRepository
 
 
 class TokenPair(BaseModel):
+    """Пара токенов, выданная пользователю.
+
+    Attributes:
+        access_token: Короткоживущий JWT для заголовка Authorization.
+        refresh_token: Исходное значение refresh-токена; в БД хранится только его хеш.
+    """
+
     access_token: str
     refresh_token: str
 
 
 class AuthService:
+    """Бизнес-логика аутентификации.
+
+    Сервис владеет транзакцией: репозитории делают только flush, а commit
+    выполняется здесь, когда операция завершена целиком.
+    """
+
     def __init__(self, session: AsyncSession) -> None:
+        """Создаёт репозитории на переданной сессии.
+
+        Args:
+            session: Сессия БД текущего запроса.
+        """
         self.session = session
         self.users_repo = UserRepository(session)
         self.refresh_tokens_repo = RefreshTokenRepository(session)
 
     async def register(self, email: str, password: str) -> TokenPair:
+        """Регистрирует пользователя и сразу выдаёт ему токены.
 
+        Email нормализуется (нижний регистр, без пробелов). Предварительная
+        проверка даёт быстрый отказ, а обработка `IntegrityError` закрывает
+        гонку двух одновременных регистраций с одним email.
+
+        Args:
+            email: Email пользователя.
+            password: Пароль в открытом виде; сохраняется только его хеш.
+
+        Returns:
+            Пара токенов нового пользователя.
+
+        Raises:
+            UserAlreadyExists: Email уже занят.
+        """
         fix_email = email.lower().strip()
 
         if await self.users_repo.get_by_email(fix_email):
@@ -49,6 +84,16 @@ class AuthService:
         return tokens
 
     async def issue_tokens(self, user: User) -> TokenPair:
+        """Выпускает access- и refresh-токены и сохраняет хеш refresh-токена.
+
+        Коммит не делает: его выполняет вызывающий метод вместе со своей операцией.
+
+        Args:
+            user: Пользователь, для которого выпускаются токены.
+
+        Returns:
+            Пара токенов; refresh-токен возвращается в открытом виде единственный раз.
+        """
         access = create_access_token(user_id=user.id)
         raw = generate_refresh_token()
 
@@ -60,7 +105,22 @@ class AuthService:
         return TokenPair(access_token=access, refresh_token=raw)
 
     async def login(self, email: str, password: str) -> TokenPair:
+        """Проверяет учётные данные и выдаёт токены.
 
+        Для несуществующего email, неверного пароля и деактивированного
+        пользователя выбрасывается одно и то же исключение, чтобы не раскрывать,
+        зарегистрирован ли email.
+
+        Args:
+            email: Email пользователя.
+            password: Пароль в открытом виде.
+
+        Returns:
+            Пара токенов.
+
+        Raises:
+            InvalidCredentials: Неверный email или пароль, либо пользователь неактивен.
+        """
         fix_email = email.lower().strip()
 
         db_user = await self.users_repo.get_by_email(email=fix_email)
@@ -77,7 +137,21 @@ class AuthService:
         return tokens
 
     async def refresh(self, raw: str | None) -> TokenPair:
+        """Меняет refresh-токен на новую пару (ротация).
 
+        Старый токен отзывается в той же транзакции, где выпускается новый, —
+        повторно использовать его уже нельзя.
+
+        Args:
+            raw: Refresh-токен из cookie; None, если cookie не пришла.
+
+        Returns:
+            Новая пара токенов.
+
+        Raises:
+            InvalidToken: Токена нет, он неизвестен, отозван, просрочен или
+                его владелец не найден/деактивирован.
+        """
         if raw is None:
             raise InvalidToken()
 
@@ -102,6 +176,14 @@ class AuthService:
         return tokens
 
     async def logout(self, raw: str | None) -> None:
+        """Отзывает refresh-токен.
+
+        Идемпотентен: если токена нет, он неизвестен или уже отозван, метод
+        просто ничего не делает, чтобы повторный выход не давал ошибку.
+
+        Args:
+            raw: Refresh-токен из cookie; None, если cookie не пришла.
+        """
         if raw is None:
             return
 

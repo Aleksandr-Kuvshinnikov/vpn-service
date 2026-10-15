@@ -1,3 +1,5 @@
+"""ORM-модель пользователя."""
+
 import datetime
 
 from sqlalchemy import DateTime, String, func, true
@@ -7,6 +9,19 @@ from app.db.base import Base
 
 
 class User(Base):
+    """Пользователь сервиса.
+
+    Данные подписки (статус, срок, ссылка) здесь не хранятся: они живут в
+    Remnawave, а у нас лишь ссылка на запись в панели.
+
+    Attributes:
+        email: Email в нормализованном виде (нижний регистр, без пробелов), уникален.
+        password_hash: Хеш пароля, не сам пароль.
+        remnawave_id: ID пользователя в Remnawave; None, пока подписка не создавалась.
+        is_active: Признак того, что пользователю разрешён вход.
+        trial_used_at: Когда активирован пробный период; None — ещё не использовался.
+    """
+
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)

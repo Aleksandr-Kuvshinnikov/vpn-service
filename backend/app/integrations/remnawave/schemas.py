@@ -1,3 +1,5 @@
+"""Pydantic-схемы ответов API Remnawave."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
@@ -5,6 +7,22 @@ from pydantic.alias_generators import to_camel
 
 
 class RemnawaveUser(BaseModel):
+    """Пользователь панели Remnawave.
+
+    Панель отдаёт поля в camelCase, поэтому alias_generator переводит их в
+    snake_case, а `populate_by_name` позволяет создавать модель и по Python-именам.
+
+    Attributes:
+        id: Числовой ID в панели; хранится у нас как `User.remnawave_id`.
+        short_uuid: Короткий идентификатор, входящий в ссылку подписки.
+        username: Имя в панели; у нас строится как `user_{id}`.
+        status: Статус из панели (ACTIVE, EXPIRED и т. д.). Панель обновляет
+            его не мгновенно, поэтому актуальность подписки надёжнее
+            определять по `expire_at`.
+        expire_at: Момент окончания подписки.
+        subscription_url: Ссылка на подписку для VPN-клиента.
+    """
+
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
     id: int
     short_uuid: str

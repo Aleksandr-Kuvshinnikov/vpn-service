@@ -66,7 +66,7 @@ async def main() -> None:
         # 2. Ставим дату в прошлое, как будто подписка истекла
         await client.update_expire_at(u.id, now + timedelta(minutes=1))
         print("expire_at -> через 1 мин, ждём EXPIRED...")
-        st = await wait_status(client, u.id, "EXPIRED", timeout=240)
+        st = await wait_status(client, u.id, "EXPIRED", max_wait=240)
 
         # 3. Ветка 3 из _grant_access: истёкшая подписка продлевается от now
         new_expire = datetime.now(UTC) + timedelta(days=5)

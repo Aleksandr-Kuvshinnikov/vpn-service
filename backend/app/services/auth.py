@@ -6,9 +6,8 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.errors import InvalidToken
 from app.core.config import settings
-from app.core.exceptions import InvalidCredentials, UserAlreadyExists
+from app.core.exceptions import InvalidCredentials, InvalidToken, UserAlreadyExists
 from app.core.security import (
     create_access_token,
     generate_refresh_token,

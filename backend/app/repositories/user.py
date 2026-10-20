@@ -64,3 +64,17 @@ class UserRepository:
         """
         user.trial_used_at = at
         await self.session.flush()
+
+    async def get_by_telegram_id(self, telegram_id: int) -> User | None:
+        return await self.session.scalar(select(User).where(User.telegram_id == telegram_id))
+
+    async def create_from_telegram(self, telegram_id: int) -> User:
+        """Создаёт пользователя, пришедшего из Telegram, без email и пароля.
+
+        Raises:
+            IntegrityError: telegram_id уже занят (гонка двух /start).
+        """
+        new_user = User(telegram_id=telegram_id)
+        self.session.add(new_user)
+        await self.session.flush()
+        return new_user

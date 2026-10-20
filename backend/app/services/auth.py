@@ -192,3 +192,24 @@ class AuthService:
             return
         await self.refresh_tokens_repo.revoke(token)
         await self.session.commit()
+
+    async def get_or_create_by_telegram(self, telegram_id: int) -> User:
+        """Находит пользователя по Telegram ID или создаёт нового.
+
+        Вызывается при /start и перед каждым действием из бота (через get_telegram_user).
+        Если два запроса одновременно создают одного пользователя, второй получает
+        IntegrityError и возвращает уже созданную запись.
+        """
+
+        db_user = await self.users_repo.get_by_telegram_id(telegram_id)
+        if db_user is not None:
+            return db_user
+
+        try:
+            new_user = await self.users_repo.create_from_telegram(telegram_id)
+            await self.session.commit()
+            return new_user
+
+        except IntegrityError:
+            await self.session.rollback()
+            return await self.users_repo.get_by_telegram_id(telegram_id)

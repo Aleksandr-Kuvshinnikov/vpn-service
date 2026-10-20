@@ -1,6 +1,8 @@
 """FastAPI-зависимости: сервисы, текущий пользователь и клиент Remnawave."""
 
-from fastapi import Depends
+import hmac
+
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.requests import Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,3 +74,18 @@ def get_subscription_service(
 ) -> SubscriptionService:
     """Собирает `SubscriptionService` из сессии запроса, клиента Remnawave и настроек."""
     return SubscriptionService(session, remnawave, settings)
+
+
+def verify_service_token(
+    x_service: str | None = Header(default=None, alias="X-Service-Token"),
+) -> None:
+    if x_service is None or not hmac.compare_digest(x_service, settings.internal_api_token):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid service token"
+        )
+
+
+async def get_telegram_user(
+    tg_id: int, auth_service: AuthService = Depends(get_auth_service)
+) -> User:
+    return await auth_service.get_or_create_by_telegram(tg_id)

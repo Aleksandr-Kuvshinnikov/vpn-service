@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     remnawave_squad_uuid: str
     remnawave_timeout: float = 10.0
     trial_days: int = 5
+    internal_api_token: str
 
     @property
     def database_url(self) -> str:

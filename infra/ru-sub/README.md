@@ -1,0 +1,77 @@
+# ru-sub: российский VPS (94.228.166.215)
+
+Два независимых Docker-сервиса, оба в `network_mode: host`, с `restart: unless-stopped`.
+VPN/Xray на этом сервере нет: он только пересылает трафик и проксирует подписки.
+
+| Сервис | Каталог на сервере | Порты | Назначение |
+|---|---|---|---|
+| `subproxy` | `/opt/subproxy` | 80, 443 | Caddy: `sub.makefuture.space/api/sub/*` проксируется на `https://steal.makefuture.space:8444` (польская нода, дальше на панель). Все остальные пути обрываются (`abort`). Сертификат Let's Encrypt выпускается и продлевается автоматически. |
+| `relay` | `/opt/relay` | 8443 | nginx `stream`: чистый TCP-ретранслятор `:8443 -> 217.60.33.160:443` без расшифровки. Через него клиенты VPN подключаются к ноде по российскому IP. |
+
+Прочее на сервере: sshd слушает **49222** (вход только по ключу), ufw разрешает 49222, 80, 443, 8443
+(остальное закрыто).
+
+## Структура репозитория
+
+```
+infra/ru-sub/
+  relay/      nginx.conf, docker-compose.yml
+  subproxy/   Caddyfile, docker-compose.yml
+```
+
+В репозитории нет `/opt/subproxy/data`: там лежат ключи ACME-аккаунта и сертификаты. Их не копировать и не коммитить.
+
+## Запуск (с нуля)
+
+```bash
+# relay
+mkdir -p /opt/relay
+cp relay/nginx.conf relay/docker-compose.yml /opt/relay/
+docker run --rm -v /opt/relay/nginx.conf:/etc/nginx/nginx.conf:ro nginx:alpine nginx -t   # проверка конфига
+ufw allow 8443/tcp
+cd /opt/relay && docker compose up -d
+
+# subproxy
+mkdir -p /opt/subproxy/data
+cp subproxy/Caddyfile subproxy/docker-compose.yml /opt/subproxy/
+ufw allow 80/tcp && ufw allow 443/tcp          # нужны для выпуска сертификата (HTTP-01)
+cd /opt/subproxy && docker compose up -d
+```
+
+DNS: `sub.makefuture.space` -> `94.228.166.215` (A-запись, AAAA нет).
+
+## Применить изменение конфига
+
+- `relay`: после правки `nginx.conf` проверить его командой `nginx -t` (см. выше) и выполнить `docker compose restart relay`.
+- `subproxy`: в `Caddyfile` стоит `admin off`, поэтому `caddy reload` не работает; нужен `docker compose restart subproxy`.
+
+## Откат
+
+```bash
+# relay
+cd /opt/relay && docker compose down
+ufw delete allow 8443/tcp
+
+# subproxy
+cd /opt/subproxy && docker compose down          # данные в /opt/subproxy/data остаются
+```
+
+Не использовать `docker compose down -v` и не удалять `/opt/subproxy/data` без необходимости:
+повторный выпуск сертификата упирается в лимиты Let's Encrypt.
+
+## Проверка
+
+```bash
+ss -tlnp | grep -E ':(80|443|8443)\b'
+# relay: TLS через ретранслятор (ожидается TLSv1.3, Verification: OK)
+echo | openssl s_client -connect 94.228.166.215:8443 -servername steal.makefuture.space 2>/dev/null | grep -E 'Protocol|Verification'
+# subproxy: ответ панели (404 для несуществующего id), корень обрывается
+curl -s -o /dev/null -w '%{http_code}\n' https://sub.makefuture.space/api/sub/x
+```
+
+## Зависимости и особенности
+
+- `subproxy` ходит на ноду по `https://steal.makefuture.space:8444`. Этот порт на ноде открыт в ufw только для `94.228.166.215`.
+- Через `relay` нода видит все подключения с IP ru-sub, а не с адресов клиентов.
+- В панели `SUB_PUBLIC_DOMAIN` указывает на `sub.makefuture.space/api/sub`.
+- Хост VPN «через RU» в панели: адрес `94.228.166.215`, порт 8443, SNI `steal.makefuture.space`.

@@ -1,0 +1,18 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+sub.makefuture.space {
+	@sub path /api/sub/*
+	handle @sub {
+		reverse_proxy https://steal.makefuture.space:8444 {
+			header_up Host steal.makefuture.space
+		}
+	}
+	handle {
+		abort
+	}
+}

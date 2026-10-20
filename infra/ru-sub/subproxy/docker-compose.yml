@@ -1,0 +1,9 @@
+services:
+  subproxy:
+    image: caddy:2-alpine
+    container_name: subproxy
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /opt/subproxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /opt/subproxy/data:/data

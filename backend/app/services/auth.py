@@ -126,6 +126,7 @@ class AuthService:
 
         if (
             db_user is None
+            or db_user.password_hash is None
             or not verify_password(password=password, password_hash=db_user.password_hash)
             or not db_user.is_active
         ):

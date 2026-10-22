@@ -11,7 +11,7 @@ from app.integrations.remnawave.exceptions import RemnawaveConflict
 from app.integrations.remnawave.schemas import RemnawaveUser
 from app.models import User
 from app.repositories.user import UserRepository
-
+from app.core.plans import PLANS, Plan
 
 class SubscriptionService:
     """Бизнес-логика подписок.
@@ -129,3 +129,15 @@ class SubscriptionService:
             raise SubscriptionNotFound()
 
         return await self.remnawave.get_user(user.remnawave_id)
+
+
+    async def activate_plan(self, user: User, plan: Plan) -> RemnawaveUser:
+        days = PLANS[plan].days
+
+        if user.trial_used_at is None:
+            days += self.settings.trial_days
+            await self.users.mark_trial_used(user, datetime.now(UTC))
+
+        return await self.grant_access(user, days)
+
+

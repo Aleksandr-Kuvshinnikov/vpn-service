@@ -42,7 +42,10 @@ DNS: `sub.makefuture.space` -> `94.228.166.215` (A-запись, AAAA нет).
 
 ## Применить изменение конфига
 
-- `relay`: после правки `nginx.conf` проверить его командой `nginx -t` (см. выше) и выполнить `docker compose restart relay`.
+- `relay`: после правки `nginx.conf` проверить его командой `nginx -t` (см. выше) и применить без разрыва соединений:
+  `docker exec relay nginx -s reload`. Файл править «на месте» (`cat > /opt/relay/nginx.conf`, не `mv`/замена файла):
+  контейнер смонтировал конкретный inode и иначе будет видеть старое содержимое. `docker compose up -d` на изменение
+  одного лишь содержимого файла не реагирует; полный перезапуск (рвёт открытые соединения): `docker compose restart relay`.
 - `subproxy`: в `Caddyfile` стоит `admin off`, поэтому `caddy reload` не работает; нужен `docker compose restart subproxy`.
 
 ## Откат
@@ -73,5 +76,9 @@ curl -s -o /dev/null -w '%{http_code}\n' https://sub.makefuture.space/api/sub/x
 
 - `subproxy` ходит на ноду по `https://steal.makefuture.space:8444`. Этот порт на ноде открыт в ufw только для `94.228.166.215`.
 - Через `relay` нода видит все подключения с IP ru-sub, а не с адресов клиентов.
+- `relay` повторяет неудачное подключение к ноде (потерянный SYN): `proxy_connect_timeout 2s`, `proxy_next_upstream on`,
+  `proxy_next_upstream_tries 3`, апстрим из двух одинаковых записей с `max_fails=0` (без него одна ошибка помечала бы
+  запись «недоступной» на 10 с). Повтор делается только до передачи данных. Причина: кратковременные потери/перегрузка
+  на стороне хостера ноды (22.10.2026 ~08:07–08:15 UTC, таймауты `upstream timed out … while connecting to upstream`).
 - В панели `SUB_PUBLIC_DOMAIN` указывает на `sub.makefuture.space/api/sub`.
 - Хост VPN «через RU» в панели: адрес `94.228.166.215`, порт 8443, SNI `steal.makefuture.space`.

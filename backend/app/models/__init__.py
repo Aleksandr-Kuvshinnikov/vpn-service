@@ -2,5 +2,6 @@
 
 from app.models.refresh_token import Refresh
 from app.models.user import User
+from app.models.payment import Payment
 
-__all__ = ["Refresh", "User"]
+__all__ = ["Refresh", "User", "Payment"]

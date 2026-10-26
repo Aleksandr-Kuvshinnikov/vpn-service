@@ -6,12 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.exceptions import SubscriptionNotFound, TrialAlreadyUsed
+from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.remnawave.exceptions import RemnawaveConflict
 from app.integrations.remnawave.schemas import RemnawaveUser
 from app.models import User
 from app.repositories.user import UserRepository
-from app.core.plans import PLANS, Plan
+
 
 class SubscriptionService:
     """Бизнес-логика подписок.
@@ -130,7 +131,6 @@ class SubscriptionService:
 
         return await self.remnawave.get_user(user.remnawave_id)
 
-
     async def activate_plan(self, user: User, plan: Plan) -> RemnawaveUser:
         days = PLANS[plan].days
 
@@ -139,5 +139,3 @@ class SubscriptionService:
             await self.users.mark_trial_used(user, datetime.now(UTC))
 
         return await self.grant_access(user, days)
-
-

@@ -11,10 +11,13 @@ from app.core.config import settings
 from app.core.exceptions import InvalidToken
 from app.core.security import decode_access_token
 from app.db.session import get_session
+from app.integrations.payments.base import PaymentProvider
+from app.integrations.payments.fake import FakeProvider
 from app.integrations.remnawave.client import RemnawaveClient
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.services.auth import AuthService
+from app.services.payment import PaymentService
 from app.services.subscription import SubscriptionService
 
 bearer = HTTPBearer(auto_error=False)
@@ -89,3 +92,17 @@ async def get_telegram_user(
     tg_id: int, auth_service: AuthService = Depends(get_auth_service)
 ) -> User:
     return await auth_service.get_or_create_by_telegram(tg_id)
+
+
+def get_payment_provider() -> PaymentProvider:
+    if settings.payment_provider == "fake":
+        return FakeProvider()
+    raise RuntimeError(f"Unknown payment provider: {settings.payment_provider}")
+
+
+def get_payment_service(
+    session: AsyncSession = Depends(get_session),
+    provider: PaymentProvider = Depends(get_payment_provider),
+    subscriptions: SubscriptionService = Depends(get_subscription_service),
+) -> PaymentService:
+    return PaymentService(session, provider, subscriptions)

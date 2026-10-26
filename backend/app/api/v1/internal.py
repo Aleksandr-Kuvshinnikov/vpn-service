@@ -3,14 +3,17 @@ from starlette import status
 
 from app.api.deps import (
     get_auth_service,
+    get_payment_service,
     get_subscription_service,
     get_telegram_user,
     verify_service_token,
 )
 from app.models.user import User
+from app.schemas.payment import PaymentCreate, PaymentCreated
 from app.schemas.subscription import SubscriptionRead
 from app.schemas.telegram import TelegramUserCreate, TelegramUserRead
 from app.services.auth import AuthService
+from app.services.payment import PaymentService
 from app.services.subscription import SubscriptionService
 
 router = APIRouter(
@@ -60,3 +63,25 @@ async def status_of_sub(
     """
 
     return await service.get_subscription(user)
+
+
+@router.post(
+    "/{tg_id}/payments", response_model=PaymentCreated, status_code=status.HTTP_201_CREATED
+)
+async def create_new_payment(
+    body: PaymentCreate,
+    user: User = Depends(get_telegram_user),
+    service: PaymentService = Depends(get_payment_service),
+):
+    """POST /api/v1/internal/telegram/980017644/payments
+    X-Service-Token: <токен бота>
+    {"plan": "1m"}"""
+
+    """Создаёт платёж за тариф и возвращает ссылку на оплату.
+
+    Вызывается ботом, когда пользователь выбрал тариф. Подписка здесь не продлевается —
+    только после вебхука об оплате. Неизвестный тариф отсекается схемой (422).
+    """
+
+    url = await service.create_payment(user=user, plan=body.plan)
+    return PaymentCreated(confirmation_url=url)

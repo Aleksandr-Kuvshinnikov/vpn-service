@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import settings
 
-engine = create_async_engine(url=settings.database_url, echo=True, pool_pre_ping=True)
+# echo выключен: он печатает значения параметров запросов, а среди них хеши паролей и токенов.
+# Для отладки SQL временно поднимите логгер "sqlalchemy.engine" до INFO (только локально).
+engine = create_async_engine(url=settings.database_url, echo=False, pool_pre_ping=True)
 
 
 session_factory = async_sessionmaker(engine, expire_on_commit=False)

@@ -1,5 +1,6 @@
 """Точка входа: создание приложения FastAPI, роутеров и жизненного цикла ресурсов."""
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,6 +11,29 @@ from app.core.config import settings
 from app.db.session import engine
 from app.integrations.remnawave.client import create_remnawave_http
 from app.integrations.telegram.client import create_telegram_http
+
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
+def setup_logging() -> None:
+    """Настраивает логирование приложения: уровень INFO, формат со временем и уровнем.
+
+    Без этого Python печатает только WARNING и выше, да ещё «сырым» текстом без
+    времени и уровня (так работает «последний шанс» — lastResort).
+
+    Секреты в логи не попадают по трём причинам:
+    - логи самого приложения пишут только идентификаторы и тексты ошибок, не токены;
+    - httpx на уровне INFO печатает полный URL каждого запроса, а в URL Telegram лежит
+      токен бота, поэтому его логгеры (и httpcore) подняты до WARNING;
+    - SQL-эхо движка выключено (см. app/db/session.py): оно печатает значения параметров,
+      а среди них хеши паролей и токенов.
+    """
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+
+setup_logging()
 
 
 @asynccontextmanager

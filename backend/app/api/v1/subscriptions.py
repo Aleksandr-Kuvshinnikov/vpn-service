@@ -23,7 +23,7 @@ async def get_sub(
         SubscriptionNotFound: Подписка ещё не создавалась (404).
         RemnawaveError: Панель недоступна (503).
     """
-    return await service.get_subscription(user)
+    return await service.get_subscription_info(user)
 
 
 @router.post("/trial", response_model=SubscriptionRead, status_code=status.HTTP_201_CREATED)
@@ -37,4 +37,5 @@ async def activate_trial(
         TrialAlreadyUsed: Пробный период уже использован (409).
         RemnawaveError: Панель недоступна (503).
     """
-    return await service.start_trial(user)
+    rw_user = await service.start_trial(user)
+    return await service.describe(user, rw_user)

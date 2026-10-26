@@ -59,10 +59,11 @@ async def start_trial_sub(
 ):
     """Выдаёт пробный период пользователю бота.
 
-    Вызывается ботом по кнопке «Пробный период». Повторный вызов вернёт 409.
+    Вызывается ботом по кнопке «Попробовать бесплатно». Повторный вызов вернёт 409.
     """
 
-    return await service.start_trial(user)
+    rw_user = await service.start_trial(user)
+    return await service.describe(user, rw_user)
 
 
 @router.get("/{tg_id}/subscription", response_model=SubscriptionRead)
@@ -72,11 +73,12 @@ async def status_of_sub(
 ):
     """Возвращает текущую подписку пользователя бота.
 
-    Вызывается ботом по кнопке «Моя подписка». Данные берутся из Remnawave.
+    Вызывается ботом по кнопке «Моя подписка». Данные берутся из Remnawave, к ним
+    добавляются устройства, остаток дней и название тарифа.
     Если аккаунта в панели ещё нет — 404.
     """
 
-    return await service.get_subscription(user)
+    return await service.get_subscription_info(user)
 
 
 @router.post(

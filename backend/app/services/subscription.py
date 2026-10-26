@@ -1,5 +1,7 @@
 """Сервис подписок: выдача и продление доступа через Remnawave."""
 
+import math
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +13,35 @@ from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.remnawave.exceptions import RemnawaveConflict
 from app.integrations.remnawave.schemas import RemnawaveUser
 from app.models import User
+from app.repositories.payment import PaymentRepository
 from app.repositories.user import UserRepository
+
+TRIAL_PLAN_TITLE = "Пробный период"
+
+
+@dataclass(frozen=True)
+class SubscriptionInfo:
+    """Подписка пользователя в том виде, в каком её показывают клиенту.
+
+    Собирается из пользователя панели, числа его устройств и истории платежей.
+
+    Attributes:
+        status: Статус подписки в панели.
+        expire_at: Когда подписка заканчивается.
+        subscription_url: Ссылка для импорта в VPN-клиент.
+        devices_used: Сколько устройств уже зарегистрировано.
+        device_limit: Сколько устройств разрешено.
+        days_left: Сколько суток осталось (округление вверх; 0, если подписка истекла).
+        plan_title: «Пробный период» или название тарифа последнего оплаченного платежа.
+    """
+
+    status: str
+    expire_at: datetime
+    subscription_url: str
+    devices_used: int
+    device_limit: int
+    days_left: int
+    plan_title: str
 
 
 class SubscriptionService:
@@ -32,6 +62,7 @@ class SubscriptionService:
         """
         self.session = session
         self.users = UserRepository(session)
+        self.payments = PaymentRepository(session)
         self.remnawave = remnawave
         self.settings = settings
 
@@ -133,6 +164,69 @@ class SubscriptionService:
             raise SubscriptionNotFound()
 
         return await self.remnawave.get_user(user.remnawave_id)
+
+    async def describe(self, user: User, rw_user: RemnawaveUser) -> SubscriptionInfo:
+        """Дополняет пользователя панели данными для экрана «Моя подписка».
+
+        К статусу, сроку и ссылке добавляются число устройств (запрос к панели),
+        лимит устройств, остаток дней и название тарифа (по последнему оплаченному платежу).
+
+        Args:
+            user: Наш пользователь (для поиска платежей).
+            rw_user: Его запись из панели.
+
+        Returns:
+            Готовые к показу данные подписки.
+
+        Raises:
+            RemnawaveError: Ошибка при обращении к панели.
+        """
+        devices_used = await self.remnawave.get_devices_count(rw_user.id)
+
+        # Личный лимит в панели главнее; если он не задан, действует наш общий.
+        device_limit = (
+            rw_user.hwid_device_limit
+            if rw_user.hwid_device_limit is not None
+            else self.settings.device_limit
+        )
+
+        seconds_left = (rw_user.expire_at - datetime.now(UTC)).total_seconds()
+        days_left = max(0, math.ceil(seconds_left / 86400))
+
+        last_payment = await self.payments.get_last_succeeded(user.id)
+        if last_payment is None:
+            plan_title = TRIAL_PLAN_TITLE
+        else:
+            try:
+                plan_title = PLANS[Plan(last_payment.plan)].title
+            except (ValueError, KeyError):
+                plan_title = last_payment.plan  # тариф убрали из каталога — покажем его код
+
+        return SubscriptionInfo(
+            status=rw_user.status,
+            expire_at=rw_user.expire_at,
+            subscription_url=rw_user.subscription_url,
+            devices_used=devices_used,
+            device_limit=device_limit,
+            days_left=days_left,
+            plan_title=plan_title,
+        )
+
+    async def get_subscription_info(self, user: User) -> SubscriptionInfo:
+        """Возвращает подписку пользователя со всеми данными для показа клиенту.
+
+        Args:
+            user: Пользователь, чью подписку нужно получить.
+
+        Returns:
+            Подписка с устройствами, остатком дней и названием тарифа.
+
+        Raises:
+            SubscriptionNotFound: Пользователь ещё не создан в Remnawave.
+            RemnawaveError: Ошибка при обращении к панели.
+        """
+        rw_user = await self.get_subscription(user)
+        return await self.describe(user, rw_user)
 
     async def activate_plan(self, user: User, plan: Plan) -> RemnawaveUser:
         days = PLANS[plan].days

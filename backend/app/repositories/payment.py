@@ -80,6 +80,27 @@ class PaymentRepository:
         )
         return await self.session.scalar(stmt)
 
+    async def get_last_succeeded(self, user_id: int) -> Payment | None:
+        """Возвращает последний оплаченный платёж пользователя.
+
+        Нужен, чтобы показать в «Моей подписке» название тарифа: по нему видно,
+        платил ли пользователь вообще или сидит на пробном периоде.
+
+        Args:
+            user_id: Чей платёж ищем.
+
+        Returns:
+            Платёж в статусе SUCCEEDED с самой поздней датой оплаты или None, если
+            оплаченных платежей нет.
+        """
+        stmt = (
+            select(Payment)
+            .where(Payment.user_id == user_id, Payment.status == PaymentStatus.SUCCEEDED)
+            .order_by(Payment.paid_at.desc())
+            .limit(1)
+        )
+        return await self.session.scalar(stmt)
+
     async def mark_succeeded(self, payment: Payment, at: datetime) -> None:
         """Помечает платёж оплаченным.
 

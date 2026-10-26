@@ -1,7 +1,7 @@
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-extend-exclude = ["alembic/versions"]
+extend-exclude = ["migrations/versions"]
 
 [tool.ruff.lint]
 select = [

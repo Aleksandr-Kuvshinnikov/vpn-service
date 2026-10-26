@@ -280,6 +280,46 @@ class RemnawaveClient:
 
         return RemnawaveUser.model_validate(data)
 
+    async def set_device_limit(self, user_id: int, limit: int) -> RemnawaveUser:
+        """Выставляет личный лимит устройств (HWID) пользователя.
+
+        Нужен для существующих пользователей, созданных до появления лимита.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+            limit: Сколько устройств разрешено.
+
+        Returns:
+            Обновлённый пользователь из панели.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        data = await self._request(
+            "PATCH", "/api/users", json={"id": user_id, "hwidDeviceLimit": limit}
+        )
+
+        return RemnawaveUser.model_validate(data)
+
+    async def list_users(self, start: int = 0, size: int = 100) -> tuple[list[RemnawaveUser], int]:
+        """Возвращает страницу пользователей панели и общее их число.
+
+        Args:
+            start: Сколько пользователей пропустить (смещение).
+            size: Размер страницы (панель принимает от 1 до 1000).
+
+        Returns:
+            Пара: пользователи страницы и общее число пользователей в панели.
+
+        Raises:
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        data = await self._request("GET", f"/api/users?start={start}&size={size}")
+        users = [RemnawaveUser.model_validate(item) for item in data["users"]]
+
+        return users, int(data["total"])
+
     async def enable(self, user_id: int) -> None:
         """Включает пользователя в панели, возвращая ему доступ к VPN.
 

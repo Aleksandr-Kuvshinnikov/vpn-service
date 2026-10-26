@@ -10,34 +10,11 @@ from tg_bot.backend.exceptions import (
     SubscriptionNotFound,
     TrialAlreadyUsed,
 )
-from tg_bot.backend.schemas import Subscription
 from tg_bot.keyboards import main_menu, pay_button, plans_menu
+from tg_bot.texts import format_subscription
 
 router = Router()
 logger = logging.getLogger(__name__)
-STATUS_TEXT = {
-    "ACTIVE": "✅ Активна",
-    "EXPIRED": "⌛ Истекла",
-    "DISABLED": "⛔ Отключена",
-    "LIMITED": "⚠️ Ограничена",
-}
-
-
-def format_subscription(sub: Subscription) -> str:
-    """Собирает текст о подписке: статус, дата окончания и ссылка для Happ.
-
-    Текст одинаков для пробного периода и купленной подписки, поэтому про триал
-    здесь не говорится: «пробный период активирован» хендлер триала пишет сам.
-    """
-    return (
-        f"Статус: {STATUS_TEXT.get(sub.status, sub.status)}\n"
-        "\n"
-        "\n"
-        f"Подписка действует до {sub.expire_at.strftime('%d.%m.%Y')}\n"
-        f"Ваша ссылка на подписки:\n"
-        f"<code>{sub.subscription_url}</code>\n"
-        f"скопируйте её и вставьте в Happ нажав + -> Вставить из буфера"
-    )
 
 
 @router.message(CommandStart())

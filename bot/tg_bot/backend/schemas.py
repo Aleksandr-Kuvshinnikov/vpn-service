@@ -28,17 +28,26 @@ class Subscription(BaseModel):
 
     Приходит из POST /internal/telegram/{id}/trial (BackendClient.start_trial)
     и GET /internal/telegram/{id}/subscription (BackendClient.get_subscription).
-    Хендлеры показывают пользователю статус, дату окончания и ссылку.
+    Хендлеры показывают пользователю статус, дату окончания, ссылку, устройства
+    и название тарифа.
 
     Attributes:
         status: Статус в Remnawave: ACTIVE, EXPIRED, DISABLED или LIMITED.
         expire_at: Дата окончания подписки (UTC).
         subscription_url: Ссылка подписки для вставки в Happ.
+        devices_used: Сколько устройств уже зарегистрировано.
+        device_limit: Сколько устройств разрешено.
+        days_left: Сколько суток осталось (0, если подписка истекла).
+        plan_title: «Пробный период» или название оплаченного тарифа.
     """
 
     status: str
     expire_at: datetime
     subscription_url: str
+    devices_used: int
+    device_limit: int
+    days_left: int
+    plan_title: str
 
 
 class Plan(BaseModel):

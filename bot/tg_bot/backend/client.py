@@ -103,6 +103,9 @@ class BackendClient:
 
             raise BackendError(detail)
 
+        if resp.status_code == 204 or not resp.content:
+            return {}
+
         return resp.json()
 
     async def register(self, telegram_id: int) -> TelegramUser:
@@ -215,3 +218,23 @@ class BackendClient:
             json={"plan": plan},
         )
         return PaymentLink.model_validate(resp)
+
+    async def reset_devices(self, telegram_id: int) -> None:
+        """Отключает все устройства пользователя.
+
+        Вызывается хендлером кнопки «Отключить все устройства» после подтверждения.
+        Подписка и срок не меняются.
+
+        Args:
+            telegram_id: ID пользователя в Telegram.
+
+        Raises:
+            SubscriptionNotFound: У пользователя ещё нет подписки (404).
+            BackendUnavailable: Бэкенд или Remnawave недоступны.
+            BackendError: Неожиданный ответ бэкенда.
+        """
+        await self._request(
+            method="POST",
+            path=f"/internal/telegram/{telegram_id}/devices/reset",
+            errors={404: SubscriptionNotFound},
+        )

@@ -12,6 +12,7 @@ from app.core.exceptions import (
     TrialAlreadyUsed,
     UserAlreadyExists,
 )
+from app.integrations.payments.exceptions import InvalidWebhook
 from app.integrations.remnawave.exceptions import RemnawaveError
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,19 @@ async def remnawave_error(request: Request, exc: RemnawaveError) -> JSONResponse
     )
 
 
+async def invalid_webhook(request: Request, exc: InvalidWebhook) -> JSONResponse:
+    """Возвращает 400 на вебхук, не прошедший проверку (мусор, неверная подпись).
+
+    Причина пишется только в лог: чужому отправителю не стоит объяснять,
+    что именно не так (поля, подпись), это помогает подбирать запросы.
+    """
+    logger.warning("Invalid webhook: %s", exc)
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={"detail": "Invalid webhook"},
+    )
+
+
 def register_exceptions_handlers(app: FastAPI) -> None:
     """Регистрирует все обработчики исключений в приложении.
 
@@ -90,3 +104,4 @@ def register_exceptions_handlers(app: FastAPI) -> None:
     app.add_exception_handler(TrialAlreadyUsed, trial_already_used)
     app.add_exception_handler(SubscriptionNotFound, subscription_not_found)
     app.add_exception_handler(RemnawaveError, remnawave_error)
+    app.add_exception_handler(InvalidWebhook, invalid_webhook)

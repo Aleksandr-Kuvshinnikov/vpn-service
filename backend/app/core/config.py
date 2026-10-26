@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     remnawave_timeout: float = 10.0
     trial_days: int = 5
     internal_api_token: str
-    payment_provider: str = "fake"
+    payment_provider: str  # без значения по умолчанию: забытый "fake" открыл бы вебхук всем
 
     @property
     def database_url(self) -> str:

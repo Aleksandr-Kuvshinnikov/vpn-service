@@ -73,14 +73,11 @@ async def create_new_payment(
     user: User = Depends(get_telegram_user),
     service: PaymentService = Depends(get_payment_service),
 ):
-    """POST /api/v1/internal/telegram/980017644/payments
-    X-Service-Token: <токен бота>
-    {"plan": "1m"}"""
-
     """Создаёт платёж за тариф и возвращает ссылку на оплату.
 
     Вызывается ботом, когда пользователь выбрал тариф. Подписка здесь не продлевается —
     только после вебхука об оплате. Неизвестный тариф отсекается схемой (422).
+    Пример тела запроса: {"plan": "1m"}; заголовок X-Service-Token обязателен.
     """
 
     url = await service.create_payment(user=user, plan=body.plan)

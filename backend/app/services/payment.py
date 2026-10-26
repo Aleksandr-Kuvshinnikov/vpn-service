@@ -97,19 +97,21 @@ class PaymentService:
             return None
 
         if payment.status != PaymentStatus.PENDING:
-            if payment.status != PaymentStatus.PENDING:
-                if (
-                    payment.status == PaymentStatus.CANCELED
-                    and event.status == PaymentStatus.SUCCEEDED
-                ):
-                    logger.error(
-                        "Payment %s succeeded after cancel — needs manual check", payment.id
-                    )
-                return None
+            if payment.status == PaymentStatus.CANCELED and event.status == PaymentStatus.SUCCEEDED:
+                # Деньги списаны уже после отмены, а доступ мы не выдавали — разбирать вручную.
+                logger.error("Payment %s succeeded after cancel — needs manual check", payment.id)
+            return None
 
         if event.status == PaymentStatus.CANCELED:
             await self.payments.mark_canceled(payment)
             await self.session.commit()
+            return None
+
+        if event.status != PaymentStatus.SUCCEEDED:
+            # Страховка для настоящих платёжек: «в обработке» и прочее оплатой не считаем.
+            logger.warning(
+                "Webhook for payment %s with non-final status %s ignored", payment.id, event.status
+            )
             return None
 
         user = await self.users.get_by_id(payment.user_id)

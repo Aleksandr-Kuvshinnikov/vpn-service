@@ -1,9 +1,48 @@
-"""Inline-клавиатуры бота."""
+"""Клавиатуры бота: постоянное нижнее меню (reply) и inline-кнопки под сообщениями."""
 
-from aiogram.types import InlineKeyboardMarkup
-from aiogram.utils.keyboard import InlineKeyboardBuilder
+from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 from tg_bot.backend.schemas import Plan, TelegramUser
+from tg_bot.texts import BTN_HOWTO, BTN_PLANS, BTN_SUBSCRIPTION, BTN_SUPPORT
+
+
+def reply_menu() -> ReplyKeyboardMarkup:
+    """Постоянное нижнее меню из четырёх кнопок, по две в ряд.
+
+    Нажатие на такую кнопку приходит боту обычным сообщением с текстом кнопки,
+    поэтому хендлеры ловят его по `F.text == BTN_...` (те же константы из texts.py).
+    `resize_keyboard` делает кнопки компактными, `is_persistent` оставляет клавиатуру
+    на экране, пока пользователь сам её не скроет.
+
+    Returns:
+        Клавиатура: «Моя подписка» и «Тарифы» в первом ряду, «Как подключить» и
+        «Поддержка» во втором.
+    """
+    builder = ReplyKeyboardBuilder()
+    builder.button(text=BTN_SUBSCRIPTION)
+    builder.button(text=BTN_PLANS)
+    builder.button(text=BTN_HOWTO)
+    builder.button(text=BTN_SUPPORT)
+    builder.adjust(2, 2)
+    return builder.as_markup(resize_keyboard=True, is_persistent=True)
+
+
+def welcome_menu(user: TelegramUser) -> InlineKeyboardMarkup:
+    """Кнопка под приветствием: «Попробовать бесплатно», пока триал не использован.
+
+    Args:
+        user: Пользователь из бэкенда (флаг trial_available).
+
+    Returns:
+        Inline-клавиатура с кнопкой триала; пустая, если пробный период уже был.
+    """
+    builder = InlineKeyboardBuilder()
+
+    if user.trial_available:
+        builder.button(text="🎁 Попробовать бесплатно", callback_data="trial")
+
+    return builder.as_markup()
 
 
 def main_menu(user: TelegramUser) -> InlineKeyboardMarkup:

@@ -8,8 +8,9 @@ from app.api.deps import (
     get_telegram_user,
     verify_service_token,
 )
+from app.core.plans import PLANS
 from app.models.user import User
-from app.schemas.payment import PaymentCreate, PaymentCreated
+from app.schemas.payment import PaymentCreate, PaymentCreated, PlanRead
 from app.schemas.subscription import SubscriptionRead
 from app.schemas.telegram import TelegramUserCreate, TelegramUserRead
 from app.services.auth import AuthService
@@ -21,6 +22,19 @@ router = APIRouter(
     tags=["internal"],
     dependencies=[Depends(verify_service_token)],
 )
+
+
+@router.get("/plans")
+async def list_plans() -> list[PlanRead]:
+    """Возвращает тарифы с ценами для кнопок покупки в боте.
+
+    Вызывается ботом по кнопке «Купить», чтобы цены хранились только в бэкенде
+    (`PLANS`). Цена отдаётся в целых рублях: копейки в тарифах не предусмотрены.
+    """
+    return [
+        PlanRead(code=code, title=info.title, days=info.days, price_rub=info.price_kopecks // 100)
+        for code, info in PLANS.items()
+    ]
 
 
 @router.post("/users", status_code=200)

@@ -45,33 +45,6 @@ def welcome_menu(user: TelegramUser) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def main_menu(user: TelegramUser) -> InlineKeyboardMarkup:
-    """Главное меню: набор кнопок зависит от состояния пользователя.
-
-    «Купить» показывается всегда: купить можно и до пробного периода, и после него,
-    и для продления. Пробный период и «Моя подписка» появляются по флагам пользователя.
-
-    Args:
-        user: Пользователь из бэкенда (флаги trial_available и has_remnawave_account).
-
-    Returns:
-        Клавиатура с кнопками в один столбец.
-    """
-    builder = InlineKeyboardBuilder()
-
-    if user.trial_available:
-        builder.button(text="Пробный период", callback_data="trial")
-
-    builder.button(text="💳 Купить", callback_data="buy")
-
-    if user.has_remnawave_account:
-        builder.button(text="Моя подписка", callback_data="subscription")
-
-    builder.adjust(1)
-
-    return builder.as_markup()
-
-
 def plans_menu(plans: list[Plan]) -> InlineKeyboardMarkup:
     """Меню выбора тарифа: по кнопке на каждый тариф.
 

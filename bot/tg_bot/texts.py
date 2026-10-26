@@ -118,3 +118,24 @@ def format_subscription(sub: Subscription) -> str:
         f"<code>{escape(sub.subscription_url)}</code>\n"
         "скопируйте её и вставьте в Happ нажав + -> Вставить из буфера"
     )
+
+
+UNAVAILABLE = "Сервис временно недоступен, попробуйте позже"
+NO_SUBSCRIPTION = "У вас пока нет подписки. Оформите её в разделе «💳 Тарифы»."
+TRIAL_ALREADY_USED = "Вы уже использовали пробный период"
+TRIAL_ACTIVATED = "🎁 Пробный период активирован!"
+CHOOSE_PLAN = "Выберите тариф:"
+NO_SUCH_PLAN = "Такого тарифа нет, откройте «💳 Тарифы» заново"
+
+
+def plan_summary(title: str, price_rub: int) -> str:
+    """Текст над кнопкой «Оплатить»: выбранный тариф и цена.
+
+    Args:
+        title: Название тарифа из бэкенда; приходит извне, поэтому экранируется.
+        price_rub: Цена в рублях.
+
+    Returns:
+        Текст в HTML-разметке.
+    """
+    return f"Тариф «{escape(title)}» — {price_rub} ₽"

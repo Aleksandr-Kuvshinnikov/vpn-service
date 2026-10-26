@@ -96,7 +96,10 @@ class SubscriptionService:
             username = f"user_{user.id}"
             try:
                 rw_user = await self.remnawave.create_user(
-                    username, now + timedelta(days=days), [self.settings.remnawave_squad_uuid]
+                    username,
+                    now + timedelta(days=days),
+                    [self.settings.remnawave_squad_uuid],
+                    device_limit=self.settings.device_limit,
                 )
 
             except RemnawaveConflict:

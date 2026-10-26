@@ -21,6 +21,7 @@ class RemnawaveUser(BaseModel):
             определять по `expire_at`.
         expire_at: Момент окончания подписки.
         subscription_url: Ссылка на подписку для VPN-клиента.
+        hwid_device_limit: Личный лимит устройств; None, если задан только общий лимит панели.
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
@@ -30,3 +31,4 @@ class RemnawaveUser(BaseModel):
     status: str
     expire_at: datetime
     subscription_url: str
+    hwid_device_limit: int | None = None

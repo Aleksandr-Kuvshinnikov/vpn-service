@@ -29,6 +29,8 @@ class Settings(BaseSettings):
         internal_api_token: Служебный токен, который бот шлёт в заголовке X-Service-Token.
         payment_provider: Какая платёжка включена ("fake" — только для разработки).
         bot_token: Токен Telegram-бота (тот же, что у бота); бэкенд шлёт им уведомления.
+        device_limit: Сколько устройств может подключить один пользователь; передаётся
+            в панель при создании пользователя и показывается в боте.
     """
 
     model_config = SettingsConfigDict(env_file=ENV_PATH, env_file_encoding="utf-8", extra="ignore")
@@ -51,6 +53,7 @@ class Settings(BaseSettings):
     internal_api_token: str
     payment_provider: str  # без значения по умолчанию: забытый "fake" открыл бы вебхук всем
     bot_token: str
+    device_limit: int = 3
 
     @property
     def database_url(self) -> str:

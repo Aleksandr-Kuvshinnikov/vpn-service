@@ -150,7 +150,11 @@ class RemnawaveClient:
         return RemnawaveUser.model_validate(user_data)
 
     async def create_user(
-        self, username: str, expire_at: datetime, squad_uuids: list[str]
+        self,
+        username: str,
+        expire_at: datetime,
+        squad_uuids: list[str],
+        device_limit: int | None = None,
     ) -> RemnawaveUser:
         """Создаёт пользователя в панели с заданным сроком подписки.
 
@@ -163,6 +167,8 @@ class RemnawaveClient:
             expire_at: Дата окончания подписки; должна быть timezone-aware,
                 иначе `astimezone` сочтёт её локальной.
             squad_uuids: UUID внутренних сквадов, к которым привязывается пользователь.
+            device_limit: Сколько устройств (HWID) может подключить пользователь.
+                Если не указан, поле не отправляется, и действует общий лимит панели.
 
         Returns:
             Созданный пользователь.
@@ -173,17 +179,52 @@ class RemnawaveClient:
             RemnawaveUnavailable: Панель недоступна.
         """
         expire_at_str = expire_at.astimezone(UTC).isoformat().replace("+00:00", "Z")
-        new_user = await self._request(
-            "POST",
-            "/api/users",
-            json={
-                "username": username,
-                "expireAt": expire_at_str,
-                "activeInternalSquads": squad_uuids,
-            },
-        )
+        body: dict = {
+            "username": username,
+            "expireAt": expire_at_str,
+            "activeInternalSquads": squad_uuids,
+        }
+        if device_limit is not None:
+            body["hwidDeviceLimit"] = device_limit
+
+        new_user = await self._request("POST", "/api/users", json=body)
 
         return RemnawaveUser.model_validate(new_user)
+
+    async def get_devices_count(self, user_id: int) -> int:
+        """Возвращает, сколько устройств (HWID) сейчас зарегистрировано у пользователя.
+
+        Панель запоминает устройство, когда оно впервые запрашивает подписку
+        (клиент Happ передаёт свой HWID в заголовке). Число нужно, чтобы показать
+        пользователю «Устройства: 2 из 3».
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+
+        Returns:
+            Количество зарегистрированных устройств.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        data = await self._request("GET", f"/api/hwid/devices/{user_id}")
+        return int(data["total"])
+
+    async def delete_all_devices(self, user_id: int) -> None:
+        """Удаляет все зарегистрированные устройства пользователя.
+
+        После этого он может заново подключить устройства в пределах лимита.
+        Подписка и срок не меняются.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        await self._request("POST", "/api/hwid/devices/delete-all", json={"userId": user_id})
 
     async def extend(self, user_id: int, days: int) -> RemnawaveUser:
         """Продлевает подписку пользователя в Remnawave на указанное число дней.

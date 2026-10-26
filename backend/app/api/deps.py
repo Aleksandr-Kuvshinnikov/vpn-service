@@ -83,7 +83,19 @@ def get_subscription_service(
 def verify_service_token(
     x_service: str | None = Header(default=None, alias="X-Service-Token"),
 ) -> None:
-    if x_service is None or not hmac.compare_digest(x_service, settings.internal_api_token):
+    """Проверяет служебный токен бота из заголовка X-Service-Token.
+
+    Защищает internal-эндпоинты: их вызывает только бот, у которого есть этот токен.
+    Сравнение идёт по байтам и за постоянное время (`hmac.compare_digest`), чтобы
+    по скорости ответа нельзя было подобрать токен. Байты нужны потому, что
+    `compare_digest` на строках с не-ASCII символами бросает TypeError (был бы 500).
+
+    Raises:
+        HTTPException: 401, если заголовка нет или токен не совпал.
+    """
+    if x_service is None or not hmac.compare_digest(
+        x_service.encode(), settings.internal_api_token.encode()
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid service token"
         )

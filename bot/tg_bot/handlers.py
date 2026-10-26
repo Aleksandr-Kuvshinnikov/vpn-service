@@ -299,12 +299,23 @@ async def on_refresh_sub(callback: CallbackQuery, backend: BackendClient) -> Non
     """Кнопка «Обновить»: перезапрашивает данные подписки.
 
     Если ничего не изменилось, Telegram откажется менять сообщение — тогда
-    пользователь увидит подсказку «Данные актуальны», а не ошибку.
+    пользователь увидит подсказку «Данные актуальны», а не ошибку. При сбое бэкенда
+    показывается экран ошибки без подсказки: «Обновлено» было бы неправдой.
     """
-    toast = TOAST_REFRESHED
+    telegram_id = callback.from_user.id
+    toast = ""
     try:
-        if not await show_my_sub(callback, backend, callback.from_user.id):
-            toast = TOAST_UP_TO_DATE
+        sub = await load_subscription(backend, telegram_id)
+        if sub is None:
+            changed = await show_no_subscription(callback, backend, telegram_id)
+        else:
+            changed = await render(
+                callback, subscription_text(telegram_id, sub), subscription_menu()
+            )
+        toast = TOAST_REFRESHED if changed else TOAST_UP_TO_DATE
+    except BackendError as e:
+        logger.warning("refresh_sub failed for %s: %r", telegram_id, e)
+        await render_error(callback)
     finally:
         await callback.answer(toast)
 
@@ -398,7 +409,7 @@ async def on_plan(callback: CallbackQuery, backend: BackendClient) -> None:
 
         payment = await backend.create_payment(callback.from_user.id, plan.code)
     except BackendError as e:
-        logger.warning("create_payment failed for %s: %r", callback.from_user.id, e)
+        logger.warning("on_plan failed for %s (plan %s): %r", callback.from_user.id, code, e)
         await render_error(callback)
     else:
         await render(

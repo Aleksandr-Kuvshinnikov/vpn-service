@@ -26,6 +26,9 @@ class Settings(BaseSettings):
         remnawave_squad_uuid: UUID внутреннего сквада, в который попадают новые пользователи.
         remnawave_timeout: Таймаут запросов к панели, секунды.
         trial_days: Длительность пробного периода в днях.
+        internal_api_token: Служебный токен, который бот шлёт в заголовке X-Service-Token.
+        payment_provider: Какая платёжка включена ("fake" — только для разработки).
+        bot_token: Токен Telegram-бота (тот же, что у бота); бэкенд шлёт им уведомления.
     """
 
     model_config = SettingsConfigDict(env_file=ENV_PATH, env_file_encoding="utf-8", extra="ignore")
@@ -47,6 +50,7 @@ class Settings(BaseSettings):
     trial_days: int = 5
     internal_api_token: str
     payment_provider: str  # без значения по умолчанию: забытый "fake" открыл бы вебхук всем
+    bot_token: str
 
     @property
     def database_url(self) -> str:

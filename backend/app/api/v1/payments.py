@@ -1,19 +1,48 @@
 """Публичные эндпоинты оплаты: вебхук платёжки."""
 
-from fastapi import APIRouter, Depends, Request
+import logging
 
-from app.api.deps import get_payment_service
-from app.services.payment import PaymentService
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
+
+from app.api.deps import get_payment_service, get_telegram_client
+from app.integrations.telegram.client import TelegramClient
+from app.services.payment import PaidPayment, PaymentService
+
+logger = logging.getLogger(__name__)
 
 # Без verify_service_token: платёжка не знает наш служебный токен.
 # Защита здесь — проверка подписи вебхука внутри провайдера (parse_webhook).
 router = APIRouter(prefix="/payments", tags=["payments"])
 
 
+async def notify_payment_received(telegram: TelegramClient, paid: PaidPayment) -> None:
+    """Сообщает пользователю в Telegram, что оплата получена.
+
+    Запускается фоновой задачей уже ПОСЛЕ ответа платёжке и после commit в БД.
+    Любая ошибка отправки только пишется в лог: деньги приняты, подписка выдана,
+    платёжке нужно ответить 200 в любом случае, иначе она начнёт слать вебхук заново.
+    Пользователю без telegram_id (пришёл с сайта) ничего не отправляется.
+
+    Args:
+        telegram: Клиент Telegram Bot API.
+        paid: Данные оплаты: кому и до какой даты действует подписка.
+    """
+    if paid.telegram_id is None:
+        return
+
+    text = f"✅ Оплата получена! Подписка действует до {paid.expire_at:%d.%m.%Y}"
+    try:
+        await telegram.send_message(paid.telegram_id, text)
+    except Exception as e:  # любая ошибка: уведомление не должно ничего ломать
+        logger.warning("Payment notification to %s failed: %s", paid.telegram_id, e)
+
+
 @router.post("/webhook")
 async def payment_webhook(
     request: Request,
+    background: BackgroundTasks,
     service: PaymentService = Depends(get_payment_service),
+    telegram: TelegramClient = Depends(get_telegram_client),
 ) -> dict[str, bool]:
     """Принимает вебхук платёжки о смене статуса платежа.
 
@@ -22,10 +51,14 @@ async def payment_webhook(
     Ответ 200 означает «получили и обработали» (в том числе повтор или
     неизвестный платёж): платёжка тогда не будет присылать вебхук снова.
     Невалидный вебхук даёт 400, сбой продления подписки — 503, и платёжка повторит запрос.
+    Если платёж только что оплачен, уведомление в Telegram уходит фоновой задачей
+    после ответа, чтобы медленный Telegram не задерживал ответ платёжке.
 
     Returns:
         {"ok": true}.
     """
     body = await request.body()
-    await service.handle_webhook(body, dict(request.headers))
+    paid = await service.handle_webhook(body, dict(request.headers))
+    if paid is not None:
+        background.add_task(notify_payment_received, telegram, paid)
     return {"ok": True}

@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,12 +7,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.plans import PLANS, Plan
 from app.integrations.payments.base import PaymentProvider
 from app.models import User
-from app.models.payment import Payment, PaymentStatus
+from app.models.payment import PaymentStatus
 from app.repositories.payment import PaymentRepository
 from app.repositories.user import UserRepository
 from app.services.subscription import SubscriptionService
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PaidPayment:
+    """Итог успешной оплаты — всё, что нужно, чтобы уведомить пользователя.
+
+    Это обычный неизменяемый объект, а не ORM-модель: нужные значения копируются
+    в него ДО commit, поэтому после commit к ORM-объектам обращаться не нужно
+    (ни ленивой загрузки, ни зависимости от expire_on_commit).
+
+    Attributes:
+        telegram_id: Telegram ID пользователя; None, если он пришёл с сайта и в боте не был.
+        expire_at: Новая дата окончания подписки (UTC).
+    """
+
+    telegram_id: int | None
+    expire_at: datetime
 
 
 class PaymentService:
@@ -66,7 +84,7 @@ class PaymentService:
         await self.session.commit()
         return created.confirmation_url
 
-    async def handle_webhook(self, body: bytes, headers: dict[str, str]) -> Payment | None:
+    async def handle_webhook(self, body: bytes, headers: dict[str, str]) -> PaidPayment | None:
         """Обрабатывает вебхук платёжки: отмечает платёж и при оплате продлевает подписку.
 
         Вызывается публичным эндпоинтом вебхука. Защита от двойного продления:
@@ -80,8 +98,9 @@ class PaymentService:
             headers: Заголовки запроса.
 
         Returns:
-            Платёж, ставший оплаченным в этом вызове, — чтобы уведомить пользователя;
-            None, если оплаты не было (отмена, повтор, неизвестный платёж).
+            Данные для уведомления (telegram_id и новая дата окончания), если платёж
+            стал оплаченным именно в этом вызове; None, если оплаты не было
+            (отмена, повтор, неизвестный платёж).
 
         Raises:
             InvalidWebhook: Вебхук не прошёл проверку платёжки.
@@ -116,6 +135,11 @@ class PaymentService:
 
         user = await self.users.get_by_id(payment.user_id)
         await self.payments.mark_succeeded(payment, datetime.now(UTC))
-        await self.subscriptions.activate_plan(user, Plan(payment.plan))
+        rw_user = await self.subscriptions.activate_plan(user, Plan(payment.plan))
+
+        # Копируем значения в обычный объект до commit: после него к ORM-объектам
+        # не обращаемся, так что ленивой загрузки не бывает.
+        paid = PaidPayment(telegram_id=user.telegram_id, expire_at=rw_user.expire_at)
+
         await self.session.commit()
-        return payment
+        return paid

@@ -14,6 +14,7 @@ from app.db.session import get_session
 from app.integrations.payments.base import PaymentProvider
 from app.integrations.payments.fake import FakeProvider
 from app.integrations.remnawave.client import RemnawaveClient
+from app.integrations.telegram.client import TelegramClient
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.services.auth import AuthService
@@ -95,6 +96,13 @@ async def get_telegram_user(
 
 
 def get_payment_provider() -> PaymentProvider:
+    """Выбирает платёжку по настройке `payment_provider`.
+
+    Чтобы подключить настоящую платёжку, добавьте здесь ветку с её классом.
+
+    Raises:
+        RuntimeError: В настройке указана неизвестная платёжка.
+    """
     if settings.payment_provider == "fake":
         return FakeProvider()
     raise RuntimeError(f"Unknown payment provider: {settings.payment_provider}")
@@ -105,4 +113,14 @@ def get_payment_service(
     provider: PaymentProvider = Depends(get_payment_provider),
     subscriptions: SubscriptionService = Depends(get_subscription_service),
 ) -> PaymentService:
+    """Собирает `PaymentService` из сессии запроса, платёжки и сервиса подписок."""
     return PaymentService(session, provider, subscriptions)
+
+
+def get_telegram_client(request: Request) -> TelegramClient:
+    """Создаёт `TelegramClient` поверх общего HTTP-клиента из `app.state`.
+
+    HTTP-клиент один на приложение (создаётся в lifespan), сам `TelegramClient`
+    лёгкий и создаётся на каждый запрос.
+    """
+    return TelegramClient(request.app.state.telegram_http)

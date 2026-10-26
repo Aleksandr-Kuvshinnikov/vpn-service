@@ -58,13 +58,6 @@ HAPP_WINDOWS_URL = (
 )
 HAPP_SITE_URL = "https://www.happ.su"
 
-STATUS_TEXT = {
-    "ACTIVE": "✅ Активна",
-    "EXPIRED": "⌛ Истекла",
-    "DISABLED": "⛔ Отключена",
-    "LIMITED": "⚠️ Ограничена",
-}
-
 HOWTO = (
     "❓ <b>Как подключить</b>\n"
     "\n"
@@ -90,7 +83,6 @@ DOWNLOAD_TEXT = (
 )
 
 UNAVAILABLE = "Сервис временно недоступен, попробуйте позже"
-NO_SUBSCRIPTION = "У вас пока нет подписки. Оформите её в разделе «💳 Тарифы»."
 TRIAL_ALREADY_USED = "Вы уже использовали пробный период"
 TRIAL_ACTIVATED = "🎁 Пробный период активирован!"
 CHOOSE_PLAN = "Выберите тариф:"
@@ -100,12 +92,6 @@ NO_SUCH_PLAN = "Такого тарифа нет, откройте «💳 Тар
 TOAST_REFRESHED = "Обновлено"
 TOAST_UP_TO_DATE = "Данные актуальны"
 TOAST_DEVICES_RESET = "Все устройства отключены"
-
-# Старое нижнее меню (убирается в handlers; константа пока нужна прежним хендлерам).
-BTN_SUBSCRIPTION = "📄 Моя подписка"
-BTN_HOWTO = "❓ Как подключить"
-BTN_SUPPORT = "💬 Поддержка"
-MENU_HINT = "Меню всегда под рукой — кнопки внизу 👇"
 
 
 def format_date(value: datetime) -> str:
@@ -139,18 +125,6 @@ def welcome_new(name: str) -> str:
         "\n"
         "Нажми «Попробовать бесплатно» 👇"
     )
-
-
-def welcome_back(name: str) -> str:
-    """Короткое приветствие вернувшегося пользователя и подсказка про нижнее меню.
-
-    Args:
-        name: Имя пользователя из Telegram; приходит извне, поэтому экранируется.
-
-    Returns:
-        Текст в HTML-разметке.
-    """
-    return f"С возвращением, {escape(name)} 👋\n\n{MENU_HINT}"
 
 
 def menu_text(name: str, sub: Subscription | None, trial_available: bool) -> str:
@@ -293,25 +267,3 @@ def plan_summary(title: str, price_rub: int) -> str:
         Текст в HTML-разметке.
     """
     return f"Тариф «{escape(title)}» — {price_rub} ₽"
-
-
-def format_subscription(sub: Subscription) -> str:
-    """Собирает короткий текст о подписке: статус, дата окончания и ссылка для Happ.
-
-    Нужен прежним хендлерам; новые экраны используют `subscription_text` и `key_text`.
-
-    Args:
-        sub: Подписка из бэкенда.
-
-    Returns:
-        Текст в HTML-разметке; ссылка в `<code>`, чтобы по нажатию она копировалась.
-    """
-    return (
-        f"Статус: {STATUS_TEXT.get(sub.status, escape(sub.status))}\n"
-        "\n"
-        "\n"
-        f"Подписка действует до {format_date(sub.expire_at)}\n"
-        "Ваша ссылка на подписки:\n"
-        f"<code>{escape(sub.subscription_url)}</code>\n"
-        "скопируйте её и вставьте в Happ нажав + -> Вставить из буфера"
-    )

@@ -1,9 +1,9 @@
-"""Клавиатуры бота: inline-кнопки под сообщениями (единое меню) и прежнее нижнее меню."""
+"""Inline-клавиатуры бота: единое меню-карточка с навигацией."""
 
-from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
-from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
+from aiogram.types import InlineKeyboardMarkup
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from tg_bot.backend.schemas import Plan, TelegramUser
+from tg_bot.backend.schemas import Plan
 from tg_bot.callbacks import (
     CB_CONNECT,
     CB_DOWNLOAD,
@@ -28,7 +28,6 @@ from tg_bot.texts import (
     BTN_DL_WINDOWS,
     BTN_DOWNLOAD,
     BTN_HELP,
-    BTN_HOWTO,
     BTN_MY_KEY,
     BTN_MY_SUB,
     BTN_NO,
@@ -37,8 +36,6 @@ from tg_bot.texts import (
     BTN_REFRESH,
     BTN_RENEW,
     BTN_RESET,
-    BTN_SUBSCRIPTION,
-    BTN_SUPPORT,
     BTN_TRIAL,
     BTN_YES,
     HAPP_ANDROID_APK_URL,
@@ -207,35 +204,4 @@ def plans_menu(plans: list[Plan]) -> InlineKeyboardMarkup:
     builder.button(text=BTN_BACK, callback_data=CB_MENU)
     builder.adjust(1)
 
-    return builder.as_markup()
-
-
-# ── Прежние клавиатуры: убираются вместе с переходом хендлеров на единое меню ──
-
-
-def reply_menu() -> ReplyKeyboardMarkup:
-    """Прежнее постоянное нижнее меню из четырёх кнопок, по две в ряд."""
-    builder = ReplyKeyboardBuilder()
-    builder.button(text=BTN_SUBSCRIPTION)
-    builder.button(text=BTN_PLANS)
-    builder.button(text=BTN_HOWTO)
-    builder.button(text=BTN_SUPPORT)
-    builder.adjust(2, 2)
-    return builder.as_markup(resize_keyboard=True, is_persistent=True)
-
-
-def welcome_menu(user: TelegramUser) -> InlineKeyboardMarkup:
-    """Прежняя кнопка под приветствием: «Попробовать бесплатно», пока триал не использован."""
-    builder = InlineKeyboardBuilder()
-
-    if user.trial_available:
-        builder.button(text=BTN_TRIAL, callback_data=CB_TRIAL)
-
-    return builder.as_markup()
-
-
-def pay_button(url: str) -> InlineKeyboardMarkup:
-    """Прежняя клавиатура с одной кнопкой-ссылкой «Оплатить»."""
-    builder = InlineKeyboardBuilder()
-    builder.button(text=BTN_PAY, url=url)
     return builder.as_markup()

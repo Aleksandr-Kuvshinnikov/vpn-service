@@ -212,6 +212,24 @@ class SubscriptionService:
             plan_title=plan_title,
         )
 
+    async def reset_devices(self, user: User) -> None:
+        """Отключает все устройства пользователя, освобождая лимит.
+
+        Подписка и срок не меняются: пользователь просто сможет заново подключить
+        устройства (полезно, если он сменил телефон или превысил лимит).
+
+        Args:
+            user: Пользователь, чьи устройства нужно сбросить.
+
+        Raises:
+            SubscriptionNotFound: Пользователь ещё не создан в Remnawave.
+            RemnawaveError: Ошибка при обращении к панели.
+        """
+        if user.remnawave_id is None:
+            raise SubscriptionNotFound()
+
+        await self.remnawave.delete_all_devices(user.remnawave_id)
+
     async def get_subscription_info(self, user: User) -> SubscriptionInfo:
         """Возвращает подписку пользователя со всеми данными для показа клиенту.
 

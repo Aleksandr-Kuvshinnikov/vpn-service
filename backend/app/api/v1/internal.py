@@ -81,6 +81,19 @@ async def status_of_sub(
     return await service.get_subscription_info(user)
 
 
+@router.post("/{tg_id}/devices/reset", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_devices(
+    user: User = Depends(get_telegram_user),
+    service: SubscriptionService = Depends(get_subscription_service),
+) -> None:
+    """Отключает все устройства пользователя бота.
+
+    Вызывается ботом по кнопке «Отключить все устройства» после подтверждения.
+    Подписка и срок не меняются. Если аккаунта в панели ещё нет — 404.
+    """
+    await service.reset_devices(user)
+
+
 @router.post(
     "/{tg_id}/payments", response_model=PaymentCreated, status_code=status.HTTP_201_CREATED
 )

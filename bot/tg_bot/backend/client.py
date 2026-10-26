@@ -13,7 +13,7 @@ from tg_bot.backend.exceptions import (
     SubscriptionNotFound,
     TrialAlreadyUsed,
 )
-from tg_bot.backend.schemas import Subscription, TelegramUser
+from tg_bot.backend.schemas import PaymentLink, Plan, Subscription, TelegramUser
 
 
 def create_backend_http(settings) -> httpx.AsyncClient:
@@ -58,7 +58,7 @@ class BackendClient:
         path: str,
         json: dict | None = None,
         errors: dict[int, type[BackendError]] | None = None,
-    ) -> dict:
+    ) -> dict | list:
         """Отправляет запрос к бэкенду и переводит ошибки в исключения бота.
 
         Один и тот же код ответа значит разное в разных эндпоинтах
@@ -73,7 +73,7 @@ class BackendClient:
                 например {404: SubscriptionNotFound}.
 
         Returns:
-            Тело ответа как dict.
+            Тело ответа как dict (или list, если эндпоинт отдаёт список).
 
         Raises:
             BackendUnavailable: Сетевая ошибка, таймаут или ответ 5xx.
@@ -174,3 +174,44 @@ class BackendClient:
             errors={404: SubscriptionNotFound},
         )
         return Subscription.model_validate(resp)
+
+    async def get_plans(self) -> list[Plan]:
+        """Возвращает тарифы с ценами.
+
+        Вызывается хендлерами кнопки «Купить» и выбора тарифа. Цены хранит
+        бэкенд, поэтому бот не дублирует их у себя.
+
+        Returns:
+            Список тарифов: код, название, дни, цена в рублях.
+
+        Raises:
+            BackendUnavailable: Бэкенд недоступен.
+            BackendError: Неожиданный ответ бэкенда.
+        """
+        resp = await self._request(method="GET", path="/internal/telegram/plans")
+        return [Plan.model_validate(item) for item in resp]
+
+    async def create_payment(self, telegram_id: int, plan: str) -> PaymentLink:
+        """Создаёт платёж за тариф и возвращает ссылку на оплату.
+
+        Вызывается хендлером выбора тарифа. Подписка здесь не продлевается:
+        это произойдёт, когда платёжка подтвердит оплату, а пользователь получит
+        уведомление от бэкенда.
+
+        Args:
+            telegram_id: ID пользователя в Telegram.
+            plan: Код тарифа из get_plans ("1m", "3m", ...).
+
+        Returns:
+            Ссылка на страницу оплаты.
+
+        Raises:
+            BackendUnavailable: Бэкенд или платёжка недоступны.
+            BackendError: Неожиданный ответ бэкенда (например, 422 на неизвестный тариф).
+        """
+        resp = await self._request(
+            method="POST",
+            path=f"/internal/telegram/{telegram_id}/payments",
+            json={"plan": plan},
+        )
+        return PaymentLink.model_validate(resp)

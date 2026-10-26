@@ -39,3 +39,34 @@ class Subscription(BaseModel):
     status: str
     expire_at: datetime
     subscription_url: str
+
+
+class Plan(BaseModel):
+    """Тариф для кнопки покупки.
+
+    Приходит из GET /internal/telegram/plans (BackendClient.get_plans).
+    Цены хранит только бэкенд: бот их не дублирует, а показывает как есть.
+
+    Attributes:
+        code: Код тарифа ("1m", "3m", ...); бот присылает его при создании платежа.
+        title: Название тарифа ("1 месяц").
+        days: Сколько дней подписки даёт тариф.
+        price_rub: Цена в целых рублях.
+    """
+
+    code: str
+    title: str
+    days: int
+    price_rub: int
+
+
+class PaymentLink(BaseModel):
+    """Ссылка на оплату созданного платежа.
+
+    Приходит из POST /internal/telegram/{id}/payments (BackendClient.create_payment).
+
+    Attributes:
+        confirmation_url: Страница оплаты; бот показывает её кнопкой «Оплатить».
+    """
+
+    confirmation_url: str

@@ -13,7 +13,7 @@ from tg_bot.backend.exceptions import (
     SubscriptionNotFound,
     TrialAlreadyUsed,
 )
-from tg_bot.backend.schemas import PaymentLink, Plan, Subscription, TelegramUser
+from tg_bot.backend.schemas import PaymentLink, PlanCatalog, Subscription, TelegramUser
 
 
 def create_backend_http(settings) -> httpx.AsyncClient:
@@ -178,21 +178,21 @@ class BackendClient:
         )
         return Subscription.model_validate(resp)
 
-    async def get_plans(self) -> list[Plan]:
-        """Возвращает тарифы с ценами.
+    async def get_plans(self) -> PlanCatalog:
+        """Возвращает тарифы с ценами и признак доступности оплаты.
 
-        Вызывается хендлерами кнопки «Купить» и выбора тарифа. Цены хранит
+        Вызывается хендлерами кнопки «Тарифы» и выбора тарифа. Цены хранит
         бэкенд, поэтому бот не дублирует их у себя.
 
         Returns:
-            Список тарифов: код, название, дни, цена в рублях.
+            Тарифы (код, название, дни, цена в рублях) и флаг `payments_enabled`.
 
         Raises:
             BackendUnavailable: Бэкенд недоступен.
             BackendError: Неожиданный ответ бэкенда.
         """
         resp = await self._request(method="GET", path="/internal/telegram/plans")
-        return [Plan.model_validate(item) for item in resp]
+        return PlanCatalog.model_validate(resp)
 
     async def create_payment(self, telegram_id: int, plan: str) -> PaymentLink:
         """Создаёт платёж за тариф и возвращает ссылку на оплату.

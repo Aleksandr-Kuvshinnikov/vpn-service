@@ -73,6 +73,7 @@ from tg_bot.texts import (
     menu_text,
     no_subscription_text,
     plan_summary,
+    plans_soon_text,
     reset_confirm_text,
     subscription_text,
     welcome_new,
@@ -217,13 +218,16 @@ async def show_key(event: Event, backend: BackendClient, telegram_id: int) -> bo
 async def show_plans(event: Event, backend: BackendClient, telegram_id: int) -> bool:
     """Экран «Тарифы»: кнопка на каждый тариф с ценой, цены берутся у бэкенда."""
     try:
-        plans = await backend.get_plans()
+        catalog = await backend.get_plans()
     except BackendError as e:
         logger.warning("get_plans failed for %s: %r", telegram_id, e)
         await render_error(event)
         return True
 
-    return await render(event, CHOOSE_PLAN, plans_menu(plans))
+    if not catalog.payments_enabled:
+        return await render(event, plans_soon_text(catalog.plans), back_menu())
+
+    return await render(event, CHOOSE_PLAN, plans_menu(catalog.plans))
 
 
 async def remove_reply_keyboard(message: Message) -> None:
@@ -401,8 +405,13 @@ async def on_plan(callback: CallbackQuery, backend: BackendClient) -> None:
     """
     code = callback.data.removeprefix(CB_PLAN_PREFIX)
     try:
-        plans = await backend.get_plans()
-        plan = next((p for p in plans if p.code == code), None)
+        catalog = await backend.get_plans()
+        if not catalog.payments_enabled:
+            # Кнопка из старого сообщения, пока оплата была включена.
+            await render(callback, plans_soon_text(catalog.plans), back_menu())
+            return
+
+        plan = next((p for p in catalog.plans if p.code == code), None)
         if plan is None:
             await render(callback, NO_SUCH_PLAN, back_menu())
             return

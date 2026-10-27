@@ -8,7 +8,7 @@
 from datetime import datetime
 from html import escape
 
-from tg_bot.backend.schemas import Subscription
+from tg_bot.backend.schemas import Plan, Subscription
 
 # Условия, которые бот называет пользователю. Должны совпадать с настройками бэкенда
 # (trial_days и device_limit): бот не знает их заранее, а приветствие показывается до
@@ -86,6 +86,7 @@ UNAVAILABLE = "Сервис временно недоступен, попроб�
 TRIAL_ALREADY_USED = "Вы уже использовали пробный период"
 TRIAL_ACTIVATED = "🎁 Пробный период активирован!"
 CHOOSE_PLAN = "Выберите тариф:"
+PAYMENTS_SOON = "⏳ Оплата скоро появится"
 NO_SUCH_PLAN = "Такого тарифа нет, откройте «💳 Тарифы» заново"
 
 # Короткие всплывающие подсказки (callback.answer(text)).
@@ -254,6 +255,19 @@ def support_text(contact: str) -> str:
         Текст в HTML-разметке.
     """
     return f"💬 По любым вопросам пишите: {escape(contact)}"
+
+
+def plans_soon_text(plans: list[Plan]) -> str:
+    """Экран «Тарифы» при выключенной оплате: цены и надпись, что оплата скоро появится.
+
+    Args:
+        plans: Тарифы от бэкенда; названия приходят извне, поэтому экранируются.
+
+    Returns:
+        Текст в HTML-разметке.
+    """
+    prices = "\n".join(f"• {escape(p.title)} — {p.price_rub} ₽" for p in plans)
+    return f"💳 <b>Тарифы</b>\n\n{prices}\n\n{PAYMENTS_SOON}"
 
 
 def plan_summary(title: str, price_rub: int) -> str:

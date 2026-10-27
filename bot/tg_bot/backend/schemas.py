@@ -69,6 +69,21 @@ class Plan(BaseModel):
     price_rub: int
 
 
+class PlanCatalog(BaseModel):
+    """Каталог тарифов и признак, что оплата сейчас доступна.
+
+    Приходит из GET /internal/telegram/plans (BackendClient.get_plans).
+
+    Attributes:
+        payments_enabled: Можно ли создавать платежи. Если False, бот показывает цены
+            без кнопок оплаты и надпись «Оплата скоро появится».
+        plans: Тарифы с ценами.
+    """
+
+    payments_enabled: bool
+    plans: list[Plan]
+
+
 class PaymentLink(BaseModel):
     """Ссылка на оплату созданного платежа.
 

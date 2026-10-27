@@ -18,6 +18,9 @@ class Settings(BaseSettings):
         api_url: Базовый адрес API бэкенда, например `http://127.0.0.1:8000/api/v1`.
         internal_api_token: Служебный токен, который бот шлёт бэкенду в X-Service-Token.
         support_contact: Контакт поддержки для раздела «Поддержка» (например, `@your_support`).
+        docs_offer_url: Ссылка на пользовательское соглашение (оферту). Необязательно: если не
+            задана, кнопка и строка с офертой не показываются.
+        docs_privacy_url: Ссылка на политику конфиденциальности. Необязательно, как и оферта.
         telegram_api_url: Адрес Telegram Bot API. Необязательно: по умолчанию официальный;
             меняется, если api.telegram.org недоступен с сервера и запросы идут через свой прокси.
     """
@@ -26,6 +29,8 @@ class Settings(BaseSettings):
     api_url: str
     internal_api_token: str
     support_contact: str
+    docs_offer_url: str | None = None
+    docs_privacy_url: str | None = None
     telegram_api_url: str = "https://api.telegram.org"
     model_config = SettingsConfigDict(env_file=BOT_ENV)
 

@@ -42,6 +42,8 @@ Telegram блокируется, 5 из 5 запросов по умолчани
 `/opt/vpn-env/bot.env`
 - `BOT_TOKEN`, `INTERNAL_API_TOKEN` (тот же, что в `backend.env`), `SUPPORT_CONTACT=@climbsupport`,
   `TELEGRAM_API_URL=https://steal.makefuture.space:8445`
+- `DOCS_OFFER_URL`, `DOCS_PRIVACY_URL` (необязательно): ссылки на пользовательское соглашение и политику
+  конфиденциальности. Если не заданы, кнопка «Документы» и строка про оферту в «Тарифах» скрыты.
 - `API_URL` задавать не нужно: compose подставляет `http://backend:8000/api/v1`.
 
 ## Первый запуск

@@ -21,6 +21,9 @@ BTN_CONNECT = "🔌 Подключиться"
 BTN_MY_SUB = "👤 Моя подписка"
 BTN_PLANS = "💳 Тарифы"
 BTN_HELP = "❓ Помощь"
+BTN_DOCS = "📄 Документы"
+BTN_OFFER = "Пользовательское соглашение"
+BTN_PRIVACY = "Политика конфиденциальности"
 BTN_TRIAL = "🎁 Попробовать бесплатно"
 BTN_MY_KEY = "🔑 Мой ключ"
 BTN_RENEW = "💳 Продлить"
@@ -86,6 +89,7 @@ UNAVAILABLE = "Сервис временно недоступен, попроб�
 TRIAL_ALREADY_USED = "Вы уже использовали пробный период"
 TRIAL_ACTIVATED = "🎁 Пробный период активирован!"
 CHOOSE_PLAN = "Выберите тариф:"
+DOCS_TEXT = "📄 <b>Документы</b>\n\nУсловия использования сервиса и обработки данных:"
 PAYMENTS_SOON = "⏳ Оплата скоро появится"
 NO_SUCH_PLAN = "Такого тарифа нет, откройте «💳 Тарифы» заново"
 
@@ -257,17 +261,46 @@ def support_text(contact: str) -> str:
     return f"💬 По любым вопросам пишите: {escape(contact)}"
 
 
-def plans_soon_text(plans: list[Plan]) -> str:
+def offer_line(offer_url: str | None) -> str:
+    """Строка под ценами: оплата означает согласие с офертой.
+
+    Args:
+        offer_url: Ссылка на пользовательское соглашение или None, если она не задана.
+
+    Returns:
+        Текст в HTML-разметке с пустой строкой в начале или пустая строка без ссылки.
+    """
+    if not offer_url:
+        return ""
+
+    link = f'<a href="{escape(offer_url)}">пользовательского соглашения</a>'
+    return f"\n\nОплачивая, вы принимаете условия {link}"
+
+
+def choose_plan_text(offer_url: str | None) -> str:
+    """Экран выбора тарифа с оплатой: заголовок и строка про оферту.
+
+    Args:
+        offer_url: Ссылка на пользовательское соглашение или None.
+
+    Returns:
+        Текст в HTML-разметке.
+    """
+    return f"{CHOOSE_PLAN}{offer_line(offer_url)}"
+
+
+def plans_soon_text(plans: list[Plan], offer_url: str | None = None) -> str:
     """Экран «Тарифы» при выключенной оплате: цены и надпись, что оплата скоро появится.
 
     Args:
         plans: Тарифы от бэкенда; названия приходят извне, поэтому экранируются.
+        offer_url: Ссылка на пользовательское соглашение или None.
 
     Returns:
         Текст в HTML-разметке.
     """
     prices = "\n".join(f"• {escape(p.title)} — {p.price_rub} ₽" for p in plans)
-    return f"💳 <b>Тарифы</b>\n\n{prices}\n\n{PAYMENTS_SOON}"
+    return f"💳 <b>Тарифы</b>\n\n{prices}\n\n{PAYMENTS_SOON}{offer_line(offer_url)}"
 
 
 def plan_summary(title: str, price_rub: int) -> str:

@@ -31,6 +31,7 @@ from tg_bot.backend.exceptions import (
 from tg_bot.backend.schemas import Subscription, TelegramUser
 from tg_bot.callbacks import (
     CB_CONNECT,
+    CB_DOCS,
     CB_DOWNLOAD,
     CB_HELP,
     CB_KEY,
@@ -48,6 +49,7 @@ from tg_bot.callbacks import (
 from tg_bot.config import settings
 from tg_bot.keyboards import (
     back_menu,
+    docs_menu,
     download_menu,
     key_menu,
     main_menu,
@@ -58,7 +60,7 @@ from tg_bot.keyboards import (
     subscription_menu,
 )
 from tg_bot.texts import (
-    CHOOSE_PLAN,
+    DOCS_TEXT,
     DOWNLOAD_TEXT,
     LEGACY_REPLY_BUTTONS,
     NO_SUCH_PLAN,
@@ -68,6 +70,7 @@ from tg_bot.texts import (
     TRIAL_ACTIVATED,
     TRIAL_ALREADY_USED,
     UNAVAILABLE,
+    choose_plan_text,
     help_text,
     key_text,
     menu_text,
@@ -165,7 +168,8 @@ async def show_menu(
     else:
         text = menu_text(tg_user.full_name, sub, user.trial_available)
 
-    return await render(event, text, main_menu(user.trial_available))
+    docs_available = bool(settings.docs_offer_url or settings.docs_privacy_url)
+    return await render(event, text, main_menu(user.trial_available, docs_available))
 
 
 async def show_no_subscription(event: Event, backend: BackendClient, telegram_id: int) -> bool:
@@ -225,9 +229,11 @@ async def show_plans(event: Event, backend: BackendClient, telegram_id: int) -> 
         return True
 
     if not catalog.payments_enabled:
-        return await render(event, plans_soon_text(catalog.plans), back_menu())
+        text = plans_soon_text(catalog.plans, settings.docs_offer_url)
+        return await render(event, text, back_menu())
 
-    return await render(event, CHOOSE_PLAN, plans_menu(catalog.plans))
+    text = choose_plan_text(settings.docs_offer_url)
+    return await render(event, text, plans_menu(catalog.plans))
 
 
 async def remove_reply_keyboard(message: Message) -> None:
@@ -338,6 +344,13 @@ async def on_help(callback: CallbackQuery) -> None:
     )
 
 
+@router.callback_query(F.data == CB_DOCS)
+async def on_docs(callback: CallbackQuery) -> None:
+    """Кнопка «Документы»: ссылки на оферту и политику конфиденциальности."""
+    markup = docs_menu(settings.docs_offer_url, settings.docs_privacy_url)
+    await answer_after(callback, lambda: render(callback, DOCS_TEXT, markup))
+
+
 @router.callback_query(F.data == CB_DOWNLOAD)
 async def on_download(callback: CallbackQuery) -> None:
     """Кнопка «Скачать Happ»: ссылки на приложение по платформам."""
@@ -408,7 +421,8 @@ async def on_plan(callback: CallbackQuery, backend: BackendClient) -> None:
         catalog = await backend.get_plans()
         if not catalog.payments_enabled:
             # Кнопка из старого сообщения, пока оплата была включена.
-            await render(callback, plans_soon_text(catalog.plans), back_menu())
+            text = plans_soon_text(catalog.plans, settings.docs_offer_url)
+            await render(callback, text, back_menu())
             return
 
         plan = next((p for p in catalog.plans if p.code == code), None)

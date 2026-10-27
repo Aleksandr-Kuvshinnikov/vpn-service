@@ -6,6 +6,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from tg_bot.backend.schemas import Plan
 from tg_bot.callbacks import (
     CB_CONNECT,
+    CB_DOCS,
     CB_DOWNLOAD,
     CB_HELP,
     CB_KEY,
@@ -26,13 +27,16 @@ from tg_bot.texts import (
     BTN_DL_IOS,
     BTN_DL_SITE,
     BTN_DL_WINDOWS,
+    BTN_DOCS,
     BTN_DOWNLOAD,
     BTN_HELP,
     BTN_MY_KEY,
     BTN_MY_SUB,
     BTN_NO,
+    BTN_OFFER,
     BTN_PAY,
     BTN_PLANS,
+    BTN_PRIVACY,
     BTN_REFRESH,
     BTN_RENEW,
     BTN_RESET,
@@ -46,15 +50,16 @@ from tg_bot.texts import (
 )
 
 
-def main_menu(trial_available: bool) -> InlineKeyboardMarkup:
+def main_menu(trial_available: bool, docs_available: bool = False) -> InlineKeyboardMarkup:
     """Главное меню под карточкой: навигация по разделам.
 
     Если пробный период ещё доступен, «Попробовать бесплатно» идёт первой кнопкой.
     Остальное постоянно: «Подключиться», затем «Моя подписка» и «Тарифы» в один ряд,
-    затем «Помощь».
+    затем «Помощь» и (если заданы ссылки) «Документы» в один ряд.
 
     Args:
         trial_available: Пробный период ещё не использован.
+        docs_available: Задана хотя бы одна ссылка на документ: показать «Документы».
 
     Returns:
         Inline-клавиатура главного меню.
@@ -70,9 +75,37 @@ def main_menu(trial_available: bool) -> InlineKeyboardMarkup:
     builder.button(text=BTN_MY_SUB, callback_data=CB_MY_SUB)
     builder.button(text=BTN_PLANS, callback_data=CB_PLANS)
     builder.button(text=BTN_HELP, callback_data=CB_HELP)
-    sizes += [1, 2, 1]
+
+    if docs_available:
+        builder.button(text=BTN_DOCS, callback_data=CB_DOCS)
+        sizes += [1, 2, 2]
+    else:
+        sizes += [1, 2, 1]
 
     builder.adjust(*sizes)
+    return builder.as_markup()
+
+
+def docs_menu(offer_url: str | None, privacy_url: str | None) -> InlineKeyboardMarkup:
+    """Экран «Документы»: кнопки-ссылки на заданные документы и «Назад».
+
+    Args:
+        offer_url: Ссылка на пользовательское соглашение или None.
+        privacy_url: Ссылка на политику конфиденциальности или None.
+
+    Returns:
+        Inline-клавиатура в один столбец; кнопки без ссылки пропускаются.
+    """
+    builder = InlineKeyboardBuilder()
+
+    if offer_url:
+        builder.button(text=BTN_OFFER, url=offer_url)
+
+    if privacy_url:
+        builder.button(text=BTN_PRIVACY, url=privacy_url)
+
+    builder.button(text=BTN_BACK, callback_data=CB_MENU)
+    builder.adjust(1)
     return builder.as_markup()
 
 

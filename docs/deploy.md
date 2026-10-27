@@ -1,0 +1,164 @@
+# Деплой на ru-sub (94.228.166.215)
+
+Бэкенд, бот и Postgres живут в одном `docker-compose.yml` на российском VPS `ru-sub`. Снаружи доступен
+только Caddy (443), всё остальное слушает localhost или внутреннюю сеть Docker.
+
+```
+Интернет ──443──► Caddy (контейнер subproxy, network_mode: host)
+                    ├─ sub.makefuture.space      /api/sub/*  ──► польская нода :8444 ──► панель
+                    └─ climbvpn.makefuture.space             ──► 127.0.0.1:8000 (backend)
+                                                                    │  внутренняя сеть compose
+                                  bot ──http://backend:8000/api/v1──┤
+                                                                    └──► db (Postgres, порт наружу не открыт)
+
+backend ──► https://m5g.makefuture.space (панель Remnawave, напрямую)
+backend, bot ──► Telegram через прокси на польской ноде (steal.makefuture.space:8445)
+```
+
+Почему Telegram через прокси: с ru-sub `api.telegram.org` доступен нестабильно (часть адресов
+Telegram блокируется, 5 из 5 запросов по умолчанию уходили в таймаут). С польской ноды он отвечает за 60–90 мс.
+
+## Файлы на сервере
+
+| Путь | Что |
+|---|---|
+| `/opt/vpn` | клон репозитория (`git clone`), здесь запускается `docker compose` |
+| `/opt/vpn-env/{db,backend,bot}.env` | секреты, права `600`, владелец root, **не в git** |
+| `/opt/vpn-backups` | дампы Postgres (7 дней) |
+| `/opt/subproxy` | уже существующий Caddy, его `Caddyfile` берётся из `infra/ru-sub/subproxy/` |
+
+## Env-файлы (названия переменных; значения не хранятся в репозитории)
+
+`/opt/vpn-env/db.env`
+- `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
+
+`/opt/vpn-env/backend.env`
+- БД: `DB_HOST=db`, `DB_PORT=5432`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` (те же значения, что в `db.env`)
+- Токены сайта: `JWT_SECRET`, `JWT_ALGORITHM`, `ACCESS_TOKEN_TTL_MINUTES`, `REFRESH_TOKEN_TTL_DAYS`, `COOKIE_SECURE=true`
+- Панель: `REMNAWAVE_BASE_URL=https://m5g.makefuture.space`, `REMNAWAVE_API_TOKEN`, `REMNAWAVE_SQUAD_UUID`, `REMNAWAVE_TIMEOUT`
+- Бот: `INTERNAL_API_TOKEN`, `BOT_TOKEN`, `TELEGRAM_API_URL=https://steal.makefuture.space:8445`
+- Остальное: `TRIAL_DAYS`, `DEVICE_LIMIT`, `PAYMENT_PROVIDER`, `PAYMENTS_ENABLED=false`
+
+`/opt/vpn-env/bot.env`
+- `BOT_TOKEN`, `INTERNAL_API_TOKEN` (тот же, что в `backend.env`), `SUPPORT_CONTACT=@climbsupport`,
+  `TELEGRAM_API_URL=https://steal.makefuture.space:8445`
+- `API_URL` задавать не нужно: compose подставляет `http://backend:8000/api/v1`.
+
+## Первый запуск
+
+```bash
+git clone <репозиторий> /opt/vpn && cd /opt/vpn
+install -d -m 700 /opt/vpn-env            # затем создать три env-файла, chmod 600
+docker compose up -d --build
+docker compose ps                          # db, backend — healthy, bot — Up
+curl -s http://127.0.0.1:8000/api/v1/health
+```
+
+Миграции выполняются при каждом старте backend (`alembic upgrade head`).
+
+Затем Caddy: добавить блок `climbvpn.makefuture.space` из `infra/ru-sub/subproxy/Caddyfile` в
+`/opt/subproxy/Caddyfile` и перезапустить контейнер (`admin off`, перечитать конфиг на лету нельзя):
+
+```bash
+cd /opt/subproxy && docker compose restart       # sub.makefuture.space пропадёт на пару секунд
+```
+
+DNS: A-запись `climbvpn.makefuture.space → 94.228.166.215` должна появиться до запуска, иначе
+Let's Encrypt не выпустит сертификат. Снаружи закрыты (404): `/api/v1/internal/*`, `/docs`, `/redoc`,
+`/openapi.json` и `/api/v1/payments/webhook/fake`.
+
+## Прокси к Telegram на польской ноде
+
+Блок `https://steal.makefuture.space:8445` в `/opt/selfsteal/Caddyfile` (полный файл:
+`infra/poland-node/selfsteal/Caddyfile`) и правило ufw:
+
+```bash
+ufw allow from 94.228.166.215 to any port 8445 proto tcp
+```
+
+Токен бота идёт в пути запроса (`/bot<токен>/метод`), поэтому:
+- порт открыт только для ru-sub, снаружи работает только TLS;
+- журнал доступа этого блока выключен (`log { output discard }`);
+- в глобальных настройках из **всех** записей журнала вырезаются `request>uri` и `request>headers`:
+  сообщения об ошибках Caddy печатают запрос целиком. Проверено локально: без фильтра токен
+  попадал в журнал ошибки, с фильтром — нет.
+
+## Swap
+
+На ru-sub нет swap, а памяти 1,9 ГБ. Страховка от нехватки памяти при сборке образов:
+
+```bash
+fallocate -l 1G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+sysctl vm.swappiness=10 && echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness.conf
+```
+
+## Бэкап Postgres
+
+`deploy/backup.sh` делает `pg_dump | gzip` в `/opt/vpn-backups`, дамп сначала пишется во временный
+файл (пустой дамп считается ошибкой), файлы старше 7 дней удаляются. Cron от root:
+
+```
+0 4 * * * /opt/vpn/deploy/backup.sh >> /var/log/vpn-backup.log 2>&1
+```
+
+Бэкапы лежат на том же диске, что и база. От потери сервера они не защищают: периодически копируйте
+их на другую машину (например, `scp` на польскую ноду).
+
+Восстановление (в пустую базу):
+
+```bash
+gunzip -c /opt/vpn-backups/db-ГГГГММДД-ЧЧММСС.sql.gz | docker exec -i vpn-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+## Обновление и откат
+
+```bash
+cd /opt/vpn
+/opt/vpn/deploy/backup.sh                  # свежий дамп перед обновлением
+git pull && docker compose up -d --build
+docker compose ps && docker compose logs --tail=30 backend bot
+```
+
+Откат: `git log --oneline`, затем `git checkout <прошлый коммит> && docker compose up -d --build`
+(вернуться на актуальный код: `git checkout main`).
+Миграции откатываются отдельно и только вручную: `docker compose exec backend alembic downgrade -1`.
+Если миграция изменила данные необратимо, восстановите базу из дампа, сделанного перед обновлением.
+
+## Если панель с ru-sub снова станет недоступна (запасной вариант)
+
+Сейчас бэкенд ходит в панель напрямую: `REMNAWAVE_BASE_URL=https://m5g.makefuture.space`
+(проверено: 200 за 0,15 с). Если доступ пропадёт, проксируем через польскую ноду, как подписки:
+
+1. В `/opt/selfsteal/Caddyfile` добавить блок:
+   ```
+   https://steal.makefuture.space:8446 {
+   	log {
+   		output discard
+   	}
+   	reverse_proxy https://m5g.makefuture.space {
+   		header_up Host m5g.makefuture.space
+   	}
+   }
+   ```
+2. `ufw allow from 94.228.166.215 to any port 8446 proto tcp`, перезапустить `selfsteal`.
+3. В `/opt/vpn-env/backend.env`: `REMNAWAVE_BASE_URL=https://steal.makefuture.space:8446`, затем
+   `docker compose up -d backend`.
+
+Заголовки `X-Forwarded-For` и `X-Forwarded-Proto` ставит сам Caddy, а `Host` подменяется на домен панели,
+поэтому панель видит обычный запрос по HTTPS. Доступ защищён Bearer-токеном панели, как и при прямом обращении.
+
+## Когда появится настоящая платёжка
+
+Сейчас `PAYMENTS_ENABLED=false`: создание платежа отвечает 503, бот показывает цены и «Оплата скоро появится».
+Вебхуки уже созданных платежей при этом обрабатываются как обычно. Чтобы включить оплату:
+подключить платёжку по `backend/docs/payments.md`, затем в `backend.env` указать `PAYMENT_PROVIDER=<имя>`,
+`PAYMENTS_ENABLED=true`, в кабинете платёжки прописать `https://climbvpn.makefuture.space/api/v1/payments/webhook/<имя>`
+и выполнить `docker compose up -d backend`. Убедитесь, что `PAYMENT_PROVIDER` не `fake`: у него нет подписи вебхука.
+
+## Разработка
+
+`docker-compose.dev.yml`: только Postgres на `127.0.0.1:5433` с переменными из корневого `.env`.
+В нём исправлен путь тома (`/var/lib/postgresql/data`, раньше была опечатка `postrgresql`).
+Данные, созданные до исправления, лежат в старом безымянном томе контейнера `vpn-db`, а не в `pgdata`.
+Перед пересозданием контейнера снимите дамп (`pg_dump`) и восстановите его в новую базу.

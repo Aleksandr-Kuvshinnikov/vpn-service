@@ -1,25 +1,72 @@
+# Продовая сборка: Postgres + бэкенд + бот. Для разработки — docker-compose.dev.yml.
+# Env-файлы лежат вне репозитория (по умолчанию /opt/vpn-env, права 600), см. docs/deploy.md.
+name: vpn
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:16-alpine
     container_name: vpn-db
-    environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
-
-    ports:
-      - "127.0.0.1:5433:5432"
-
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/vpn-env}/db.env
+    command: >
+      postgres
+      -c shared_buffers=64MB
+      -c effective_cache_size=256MB
+      -c work_mem=4MB
+      -c max_connections=30
     volumes:
-      - pgdata:/var/lib/postrgresql/data
-
-
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}" ]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
       retries: 5
+    mem_limit: 256m
+    logging: *logging
 
+  backend:
+    build: ./backend
+    image: vpn-backend:latest
+    container_name: vpn-backend
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/vpn-env}/backend.env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+    mem_limit: 300m
+    logging: *logging
 
+  bot:
+    build: ./bot
+    image: vpn-bot:latest
+    container_name: vpn-bot
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/vpn-env}/bot.env
+    environment:
+      API_URL: http://backend:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: 150m
+    logging: *logging
 
 volumes:
   pgdata:

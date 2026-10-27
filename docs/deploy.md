@@ -107,11 +107,32 @@ sysctl vm.swappiness=10 && echo 'vm.swappiness=10' > /etc/sysctl.d/99-swappiness
 файл (пустой дамп считается ошибкой), файлы старше 7 дней удаляются. Cron от root:
 
 ```
-0 4 * * * /opt/vpn/deploy/backup.sh >> /var/log/vpn-backup.log 2>&1
+0 4 * * * REMOTE_HOST=vpn-backup-node /opt/vpn/deploy/backup.sh >> /var/log/vpn-backup.log 2>&1
 ```
 
-Бэкапы лежат на том же диске, что и база. От потери сервера они не защищают: периодически копируйте
-их на другую машину (например, `scp` на польскую ноду).
+Бэкапы на сервере лежат на том же диске, что и база, поэтому от потери сервера защищает копия на ноде.
+
+### Копия на польскую ноду
+
+Если задан `REMOTE_HOST`, `backup.sh` сразу после дампа отправляет файл на ноду по SSH и сверяет sha256
+(приёмник печатает контрольную сумму сохранённого файла). При сбое копии скрипт завершается с кодом 2,
+локальный дамп остаётся. Cron: `0 4 * * * REMOTE_HOST=vpn-backup-node /opt/vpn/deploy/backup.sh >> /var/log/vpn-backup.log 2>&1`.
+
+- **ru-sub:** отдельный ключ `/root/.ssh/vpn_backup` (ed25519, без passphrase, используется только для
+  бэкапов) и `Host vpn-backup-node` в `/root/.ssh/config` (`IdentitiesOnly yes`, `StrictHostKeyChecking yes`;
+  отпечаток host key ноды записан в `known_hosts` после ручной сверки).
+- **Нода:** пользователь `vpnbackup` (без пароля и sudo, `/bin/sh`: принудительная команда запускается через
+  шелл) и каталог `/home/vpnbackup/backups` (700, файлы 600). В `/home/vpnbackup/.ssh/authorized_keys`
+  (владелец root, 644) одна строка:
+  `restrict,from="94.228.166.215",command="/usr/local/bin/vpn-backup-receive" <публичный ключ>`.
+- **Приёмник** `/usr/local/bin/vpn-backup-receive` (root, 755): принимает из stdin только файл с именем
+  `db-ГГГГММДД-ЧЧММСС.sql.gz` (имя берёт из `SSH_ORIGINAL_COMMAND`), пишет через временный файл, проверяет
+  `gzip -t`, затем `mv`, и удаляет файлы старше 7 дней. Любая другая команда, интерактивный вход и
+  forwarding отклоняются.
+- ufw на ноде менять не нужно: SSH (22) уже открыт.
+
+Дампы в `/home/vpnbackup/backups` на ноде нужно забирать оттуда вручную при восстановлении
+(`scp`/`ssh root@нода`), ключ `vpnbackup` для чтения не годится.
 
 Восстановление (в пустую базу):
 

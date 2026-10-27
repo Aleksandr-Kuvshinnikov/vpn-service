@@ -18,12 +18,19 @@ sub.makefuture.space {
 }
 
 climbvpn.makefuture.space {
-	# Закрыто снаружи: служебный API бота, документация и вебхук FakeProvider (у него нет подписи).
-	@closed path /api/v1/internal/* /docs /docs/* /redoc /openapi.json /api/v1/payments/webhook/fake
-	handle @closed {
+	# Наружу открыто только нужное, всё остальное — 404. Сайта пока нет; пути для него откроем отдельно.
+	# Вебхук FakeProvider закрыт: у него нет подписи. Обработчики идут по порядку, первый совпавший выигрывает.
+	@fake path /api/v1/payments/webhook/fake /api/v1/payments/webhook/fake/*
+	handle @fake {
 		respond 404
 	}
-	handle {
+
+	@open path /api/v1/health /api/v1/payments/webhook/*
+	handle @open {
 		reverse_proxy 127.0.0.1:8000
+	}
+
+	handle {
+		respond 404
 	}
 }

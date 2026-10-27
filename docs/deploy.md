@@ -64,8 +64,9 @@ cd /opt/subproxy && docker compose restart       # sub.makefuture.space проп
 ```
 
 DNS: A-запись `climbvpn.makefuture.space → 94.228.166.215` должна появиться до запуска, иначе
-Let's Encrypt не выпустит сертификат. Снаружи закрыты (404): `/api/v1/internal/*`, `/docs`, `/redoc`,
-`/openapi.json` и `/api/v1/payments/webhook/fake`.
+Let's Encrypt не выпустит сертификат. Снаружи открыто только `/api/v1/health` и
+`/api/v1/payments/webhook/*` (кроме `/api/v1/payments/webhook/fake`), всё остальное отвечает 404.
+Когда появится сайт, нужные пути открываются отдельно в блоке `@open`.
 
 ## Прокси к Telegram на польской ноде
 

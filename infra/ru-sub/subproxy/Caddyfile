@@ -16,3 +16,14 @@ sub.makefuture.space {
 		abort
 	}
 }
+
+climbvpn.makefuture.space {
+	# Закрыто снаружи: служебный API бота, документация и вебхук FakeProvider (у него нет подписи).
+	@closed path /api/v1/internal/* /docs /docs/* /redoc /openapi.json /api/v1/payments/webhook/fake
+	handle @closed {
+		respond 404
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8000
+	}
+}

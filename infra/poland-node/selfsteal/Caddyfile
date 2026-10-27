@@ -1,0 +1,55 @@
+{
+	admin off
+	http_port 80
+	https_port 9443
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+
+	# Токен бота идёт в пути запроса к Telegram (/bot<токен>/метод). Сообщения об ошибках
+	# Caddy печатают запрос целиком, поэтому адрес и заголовки вырезаются из всех записей журнала.
+	log default {
+		output stderr
+		format filter {
+			wrap console
+			request>uri delete
+			request>headers delete
+		}
+	}
+}
+
+http://steal.makefuture.space:80 {
+	root * /srv
+	file_server
+}
+
+https://steal.makefuture.space:9443 {
+	bind 127.0.0.1
+	root * /srv
+	file_server
+	encode gzip
+}
+
+https://steal.makefuture.space:8444 {
+	@sub path /api/sub/*
+	handle @sub {
+		reverse_proxy https://m5g.makefuture.space {
+			header_up Host m5g.makefuture.space
+		}
+	}
+	handle {
+		abort
+	}
+}
+
+# Прокси к Telegram Bot API для ru-sub (оттуда api.telegram.org доступен нестабильно).
+# Порт 8445 открыт в ufw только для 94.228.166.215. Журнал доступа выключен явно.
+https://steal.makefuture.space:8445 {
+	log {
+		output discard
+	}
+	reverse_proxy https://api.telegram.org {
+		header_up Host api.telegram.org
+	}
+}

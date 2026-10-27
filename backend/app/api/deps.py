@@ -107,17 +107,54 @@ async def get_telegram_user(
     return await auth_service.get_or_create_by_telegram(tg_id)
 
 
-def get_payment_provider() -> PaymentProvider:
-    """Выбирает платёжку по настройке `payment_provider`.
+def build_provider(name: str) -> PaymentProvider | None:
+    """Создаёт платёжку по имени.
 
-    Чтобы подключить настоящую платёжку, добавьте здесь ветку с её классом.
+    Единственное место, где имя превращается в класс: чтобы подключить настоящую
+    платёжку, добавьте здесь ветку с её классом. Неизвестное имя даёт None, а не
+    исключение: имя приходит и из настроек, и из адреса вебхука (его вводит кто угодно),
+    поэтому решение, что делать с неизвестной платёжкой, принимает вызывающий:
+    создание платежа падает с RuntimeError, вебхук отвечает 404.
+
+    Args:
+        name: Имя платёжки, например "fake".
+
+    Returns:
+        Платёжка или None, если такого имени нет.
+    """
+    if name == "fake":
+        return FakeProvider()
+    return None
+
+
+def get_payment_provider() -> PaymentProvider:
+    """Платёжка из настройки `payment_provider` — для создания новых платежей.
 
     Raises:
         RuntimeError: В настройке указана неизвестная платёжка.
     """
-    if settings.payment_provider == "fake":
-        return FakeProvider()
-    raise RuntimeError(f"Unknown payment provider: {settings.payment_provider}")
+    provider = build_provider(settings.payment_provider)
+    if provider is None:
+        raise RuntimeError(f"Unknown payment provider: {settings.payment_provider}")
+    return provider
+
+
+def get_webhook_provider(provider: str) -> PaymentProvider:
+    """Платёжка из адреса вебхука `/payments/webhook/{provider}`.
+
+    Вебхук разбирает та платёжка, которая его прислала, а не та, что сейчас выбрана
+    в настройке: так оплаты, начатые через прежнюю платёжку, не теряются после смены.
+
+    Args:
+        provider: Имя платёжки из пути запроса.
+
+    Raises:
+        HTTPException: 404, если такой платёжки нет.
+    """
+    built = build_provider(provider)
+    if built is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown provider")
+    return built
 
 
 def get_payment_service(
@@ -126,6 +163,19 @@ def get_payment_service(
     subscriptions: SubscriptionService = Depends(get_subscription_service),
 ) -> PaymentService:
     """Собирает `PaymentService` из сессии запроса, платёжки и сервиса подписок."""
+    return PaymentService(session, provider, subscriptions)
+
+
+def get_webhook_payment_service(
+    provider: PaymentProvider = Depends(get_webhook_provider),
+    session: AsyncSession = Depends(get_session),
+    subscriptions: SubscriptionService = Depends(get_subscription_service),
+) -> PaymentService:
+    """Собирает `PaymentService` для вебхука с платёжкой из пути запроса.
+
+    `provider` стоит первым: зависимости считаются по порядку, и для неизвестного
+    имени 404 возвращается до того, как создаются сессия БД и сервис подписок.
+    """
     return PaymentService(session, provider, subscriptions)
 
 

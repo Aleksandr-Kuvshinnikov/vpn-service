@@ -4,7 +4,7 @@ import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
-from app.api.deps import get_payment_service, get_telegram_client
+from app.api.deps import get_telegram_client, get_webhook_payment_service
 from app.integrations.telegram.client import TelegramClient
 from app.services.payment import PaidPayment, PaymentService
 
@@ -37,14 +37,18 @@ async def notify_payment_received(telegram: TelegramClient, paid: PaidPayment) -
         logger.warning("Payment notification to %s failed: %s", paid.telegram_id, e)
 
 
-@router.post("/webhook")
+@router.post("/webhook/{provider}")
 async def payment_webhook(
     request: Request,
     background: BackgroundTasks,
-    service: PaymentService = Depends(get_payment_service),
+    service: PaymentService = Depends(get_webhook_payment_service),
     telegram: TelegramClient = Depends(get_telegram_client),
 ) -> dict[str, bool]:
     """Принимает вебхук платёжки о смене статуса платежа.
+
+    Платёжка определяется по имени в адресе (`/webhook/{provider}`), а не по настройке
+    `payment_provider`: после смены платёжки вебхуки по старым платежам продолжают
+    приходить на прежний адрес и разбираются прежней платёжкой. Неизвестное имя — 404.
 
     Тело читается «сырым» (bytes), а не через схему: подпись настоящей платёжки
     считается по точным байтам, любая пере-сериализация её сломает.

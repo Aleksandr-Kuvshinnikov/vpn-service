@@ -65,7 +65,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    mem_limit: 150m
+    mem_limit: 256m
     logging: *logging
 
 volumes:

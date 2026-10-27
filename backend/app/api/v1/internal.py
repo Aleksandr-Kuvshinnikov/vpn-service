@@ -6,11 +6,13 @@ from app.api.deps import (
     get_payment_service,
     get_subscription_service,
     get_telegram_user,
+    require_payments_enabled,
     verify_service_token,
 )
+from app.core.config import settings
 from app.core.plans import PLANS
 from app.models.user import User
-from app.schemas.payment import PaymentCreate, PaymentCreated, PlanRead
+from app.schemas.payment import PaymentCreate, PaymentCreated, PlanRead, PlansRead
 from app.schemas.subscription import SubscriptionRead
 from app.schemas.telegram import TelegramUserCreate, TelegramUserRead
 from app.services.auth import AuthService
@@ -25,16 +27,22 @@ router = APIRouter(
 
 
 @router.get("/plans")
-async def list_plans() -> list[PlanRead]:
-    """Возвращает тарифы с ценами для кнопок покупки в боте.
+async def list_plans() -> PlansRead:
+    """Возвращает тарифы с ценами и признак `payments_enabled` для экрана «Тарифы» в боте.
 
-    Вызывается ботом по кнопке «Купить», чтобы цены хранились только в бэкенде
+    Вызывается ботом по кнопке «Тарифы», чтобы цены хранились только в бэкенде
     (`PLANS`). Цена отдаётся в целых рублях: копейки в тарифах не предусмотрены.
+    Если оплата выключена, бот показывает цены без кнопок оплаты.
     """
-    return [
-        PlanRead(code=code, title=info.title, days=info.days, price_rub=info.price_kopecks // 100)
-        for code, info in PLANS.items()
-    ]
+    return PlansRead(
+        payments_enabled=settings.payments_enabled,
+        plans=[
+            PlanRead(
+                code=code, title=info.title, days=info.days, price_rub=info.price_kopecks // 100
+            )
+            for code, info in PLANS.items()
+        ],
+    )
 
 
 @router.post("/users", status_code=200)
@@ -95,7 +103,10 @@ async def reset_devices(
 
 
 @router.post(
-    "/{tg_id}/payments", response_model=PaymentCreated, status_code=status.HTTP_201_CREATED
+    "/{tg_id}/payments",
+    response_model=PaymentCreated,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_payments_enabled)],
 )
 async def create_new_payment(
     body: PaymentCreate,
@@ -107,6 +118,7 @@ async def create_new_payment(
     Вызывается ботом, когда пользователь выбрал тариф. Подписка здесь не продлевается —
     только после вебхука об оплате. Неизвестный тариф отсекается схемой (422).
     Пример тела запроса: {"plan": "1m"}; заголовок X-Service-Token обязателен.
+    Если оплата выключена (`payments_enabled=false`) — 503.
     """
 
     url = await service.create_payment(user=user, plan=body.plan)

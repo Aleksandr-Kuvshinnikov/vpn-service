@@ -42,3 +42,16 @@ class PlanRead(BaseModel):
     title: str
     days: int
     price_rub: int
+
+
+class PlansRead(BaseModel):
+    """Каталог тарифов и признак того, что оплата сейчас доступна.
+
+    Attributes:
+        payments_enabled: Можно ли создавать платежи. Если False, бот показывает цены
+            и надпись «Оплата скоро появится» без кнопок оплаты.
+        plans: Тарифы с ценами.
+    """
+
+    payments_enabled: bool
+    plans: list[PlanRead]

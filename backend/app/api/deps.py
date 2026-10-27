@@ -157,6 +157,22 @@ def get_webhook_provider(provider: str) -> PaymentProvider:
     return built
 
 
+def require_payments_enabled() -> None:
+    """Пропускает запрос, только если оплата включена настройкой `payments_enabled`.
+
+    Подключается к эндпоинту создания платежа через `dependencies=[...]`: такие
+    зависимости считаются раньше остальных, поэтому при выключенной оплате ответ 503
+    приходит до выбора платёжки и обращения к БД. На вебхуки флаг не влияет.
+
+    Raises:
+        HTTPException: 503, если оплата выключена.
+    """
+    if not settings.payments_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Payments are disabled"
+        )
+
+
 def get_payment_service(
     session: AsyncSession = Depends(get_session),
     provider: PaymentProvider = Depends(get_payment_provider),

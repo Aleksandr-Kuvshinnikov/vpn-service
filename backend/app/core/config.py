@@ -31,6 +31,11 @@ class Settings(BaseSettings):
         bot_token: Токен Telegram-бота (тот же, что у бота); бэкенд шлёт им уведомления.
         device_limit: Сколько устройств может подключить один пользователь; передаётся
             в панель при создании пользователя и показывается в боте.
+        payments_enabled: Включена ли оплата. По умолчанию выключена: пока нет настоящей
+            платёжки, создание платежей отвечает 503, а бот показывает «Оплата скоро появится».
+            На обработку вебхуков уже созданных платежей флаг не влияет.
+        telegram_api_url: Адрес Telegram Bot API. Меняется, если api.telegram.org недоступен
+            с сервера и запросы идут через свой прокси.
     """
 
     model_config = SettingsConfigDict(env_file=ENV_PATH, env_file_encoding="utf-8", extra="ignore")
@@ -54,6 +59,8 @@ class Settings(BaseSettings):
     payment_provider: str  # без значения по умолчанию: забытый "fake" открыл бы вебхук всем
     bot_token: str
     device_limit: int = 3
+    payments_enabled: bool = False
+    telegram_api_url: str = "https://api.telegram.org"
 
     @property
     def database_url(self) -> str:

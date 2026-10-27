@@ -7,8 +7,6 @@ import httpx
 from app.core.config import Settings
 from app.integrations.telegram.exceptions import TelegramError
 
-TELEGRAM_API_URL = "https://api.telegram.org"
-
 
 def create_telegram_http(settings: Settings) -> httpx.AsyncClient:
     """Создаёт httpx-клиент, привязанный к боту из настроек.
@@ -18,7 +16,7 @@ def create_telegram_http(settings: Settings) -> httpx.AsyncClient:
     `httpx` поднимается до WARNING: на INFO он печатает полный URL каждого запроса.
 
     Args:
-        settings: Настройки приложения (bot_token).
+        settings: Настройки приложения (bot_token, telegram_api_url).
 
     Returns:
         Незакрытый `httpx.AsyncClient`; закрывать его должен владелец (lifespan).
@@ -26,7 +24,7 @@ def create_telegram_http(settings: Settings) -> httpx.AsyncClient:
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     return httpx.AsyncClient(
-        base_url=f"{TELEGRAM_API_URL}/bot{settings.bot_token}/",
+        base_url=f"{settings.telegram_api_url.rstrip('/')}/bot{settings.bot_token}/",
         timeout=10.0,
     )
 

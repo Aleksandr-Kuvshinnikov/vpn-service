@@ -56,7 +56,7 @@ class PaymentRepository:
     async def get_for_update(self, provider: str, provider_payment_id: str) -> Payment | None:
         """Находит платёж по ID платёжки и блокирует его строку до конца транзакции.
 
-        Вызывается первым делом в PaymentService.handle_webhook. Блокировка
+        Вызывается первым делом в PaymentService.handle_event. Блокировка
         (SELECT ... FOR UPDATE) защищает от двойной обработки: если платёжка
         прислала один вебхук дважды одновременно, второй запрос будет ждать,
         пока первый не сделает commit, и потом увидит уже обработанный платёж.
@@ -104,7 +104,7 @@ class PaymentRepository:
     async def mark_succeeded(self, payment: Payment, at: datetime) -> None:
         """Помечает платёж оплаченным.
 
-        Вызывается в PaymentService.handle_webhook, когда платёжка сообщила об оплате,
+        Вызывается в PaymentService.handle_event, когда платёжка сообщила об оплате,
         в той же транзакции, что и продление подписки (activate_plan).
         Время передаётся снаружи, чтобы его определял сервис.
 
@@ -120,7 +120,7 @@ class PaymentRepository:
     async def mark_canceled(self, payment: Payment) -> None:
         """Помечает платёж отменённым.
 
-        Вызывается в PaymentService.handle_webhook, когда платёжка сообщила об отмене:
+        Вызывается в PaymentService.handle_event, когда платёжка сообщила об отмене:
         пользователь не оплатил, банк отклонил или истёк срок. Подписка не меняется.
 
         Args:

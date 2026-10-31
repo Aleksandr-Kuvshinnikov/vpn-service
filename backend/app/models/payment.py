@@ -10,8 +10,9 @@ from app.db.base import Base
 class PaymentStatus(StrEnum):
     """Статус платежа.
 
-    Переходы только из PENDING: в SUCCEEDED (оплачен) или CANCELED (отменён).
-    Обратно в PENDING платёж не возвращается.
+    Переходы из PENDING: в SUCCEEDED (оплачен) или CANCELED (отменён). Единственное
+    исключение — поздняя оплата: из CANCELED в SUCCEEDED, если платёжка прислала `paid`
+    с совпавшей суммой уже после отмены. Обратно в PENDING платёж не возвращается.
 
     Attributes:
         PENDING: Создан, ждём оплату.

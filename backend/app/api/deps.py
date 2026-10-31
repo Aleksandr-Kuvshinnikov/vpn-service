@@ -13,6 +13,7 @@ from app.core.security import decode_access_token
 from app.db.session import get_session
 from app.integrations.payments.base import PaymentProvider
 from app.integrations.payments.fake import FakeProvider
+from app.integrations.payments.rollypay import RollyPayProvider
 from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.telegram.client import TelegramClient
 from app.models.user import User
@@ -116,14 +117,27 @@ def build_provider(name: str) -> PaymentProvider | None:
     поэтому решение, что делать с неизвестной платёжкой, принимает вызывающий:
     создание платежа падает с RuntimeError, вебхук отвечает 404.
 
+    Платёжка с ключами берётся только если они заданы: RollyPay без секрета подписи
+    проверял бы подпись пустым ключом, поэтому без ключей он считается неподключённым
+    (None: вебхук отвечает 404, создание платежа падает с RuntimeError).
+
     Args:
-        name: Имя платёжки, например "fake".
+        name: Имя платёжки, например "fake" или "rollypay".
 
     Returns:
-        Платёжка или None, если такого имени нет.
+        Платёжка или None, если такого имени нет или она не настроена.
     """
     if name == "fake":
         return FakeProvider()
+    if name == "rollypay":
+        if not settings.rollypay_api_key or not settings.rollypay_signing_secret:
+            return None
+        return RollyPayProvider(
+            api_key=settings.rollypay_api_key,
+            signing_secret=settings.rollypay_signing_secret,
+            base_url=settings.rollypay_base_url,
+            test=settings.rollypay_test,
+        )
     return None
 
 

@@ -36,6 +36,11 @@ class Settings(BaseSettings):
             На обработку вебхуков уже созданных платежей флаг не влияет.
         telegram_api_url: Адрес Telegram Bot API. Меняется, если api.telegram.org недоступен
             с сервера и запросы идут через свой прокси.
+        rollypay_api_key: Ключ API кассы RollyPay (заголовок X-API-Key).
+        rollypay_signing_secret: Секрет подписи вебхуков кассы RollyPay.
+        rollypay_base_url: Адрес RollyPay.
+        rollypay_test: Тестовый режим RollyPay: платежи создаются как sandbox и тестовые
+            вебхуки принимаются. На сервере должен быть False.
     """
 
     model_config = SettingsConfigDict(env_file=ENV_PATH, env_file_encoding="utf-8", extra="ignore")
@@ -61,6 +66,10 @@ class Settings(BaseSettings):
     device_limit: int = 3
     payments_enabled: bool = False
     telegram_api_url: str = "https://api.telegram.org"
+    rollypay_api_key: str = ""
+    rollypay_signing_secret: str = ""
+    rollypay_base_url: str = "https://rollypay.io"
+    rollypay_test: bool = False
 
     @property
     def database_url(self) -> str:

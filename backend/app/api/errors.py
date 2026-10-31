@@ -12,7 +12,7 @@ from app.core.exceptions import (
     TrialAlreadyUsed,
     UserAlreadyExists,
 )
-from app.integrations.payments.exceptions import InvalidWebhook
+from app.integrations.payments.exceptions import InvalidWebhook, PaymentProviderError
 from app.integrations.remnawave.exceptions import RemnawaveError
 
 logger = logging.getLogger(__name__)
@@ -92,6 +92,19 @@ async def invalid_webhook(request: Request, exc: InvalidWebhook) -> JSONResponse
     )
 
 
+async def payment_provider_error(request: Request, exc: PaymentProviderError) -> JSONResponse:
+    """Возвращает 502: платёжка не создала платёж.
+
+    Подробности пишутся только в лог: пользователю бота достаточно знать, что оплата
+    сейчас недоступна, а тела ответов платёжки могут содержать лишнее.
+    """
+    logger.error("Payment provider error: %s", exc)
+    return JSONResponse(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        content={"detail": "Payment provider unavailable"},
+    )
+
+
 def register_exceptions_handlers(app: FastAPI) -> None:
     """Регистрирует все обработчики исключений в приложении.
 
@@ -105,3 +118,4 @@ def register_exceptions_handlers(app: FastAPI) -> None:
     app.add_exception_handler(SubscriptionNotFound, subscription_not_found)
     app.add_exception_handler(RemnawaveError, remnawave_error)
     app.add_exception_handler(InvalidWebhook, invalid_webhook)
+    app.add_exception_handler(PaymentProviderError, payment_provider_error)

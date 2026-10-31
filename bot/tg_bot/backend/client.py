@@ -108,14 +108,16 @@ class BackendClient:
 
         return resp.json()
 
-    async def register(self, telegram_id: int) -> TelegramUser:
+    async def register(self, telegram_id: int, username: str | None = None) -> TelegramUser:
         """Находит или создаёт пользователя бэкенда по Telegram ID.
 
         Вызывается хендлером /start. По флагам ответа хендлер решает,
-        какие кнопки показать в меню.
+        какие кнопки показать в меню. Заодно бэкенд обновляет сохранённый ник:
+        None здесь значит «у пользователя нет ника», а не «не знаю».
 
         Args:
             telegram_id: ID пользователя в Telegram (message.from_user.id).
+            username: Ник в Telegram без «@» (message.from_user.username) или None.
 
         Returns:
             Пользователь с флагами trial_available и has_remnawave_account.
@@ -127,7 +129,7 @@ class BackendClient:
         resp = await self._request(
             method="POST",
             path="/internal/telegram/users",
-            json={"telegram_id": telegram_id},
+            json={"telegram_id": telegram_id, "username": username},
         )
         return TelegramUser.model_validate(resp)
 

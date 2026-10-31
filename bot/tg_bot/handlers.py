@@ -127,9 +127,13 @@ async def render_error(event: Event) -> None:
     await render(event, UNAVAILABLE, back_menu())
 
 
-async def load_user(backend: BackendClient, telegram_id: int) -> TelegramUser:
-    """Находит или создаёт пользователя бэкенда (флаги trial_available и т. п.)."""
-    return await backend.register(telegram_id)
+async def load_user(backend: BackendClient, telegram_id: int, username: str | None) -> TelegramUser:
+    """Находит или создаёт пользователя бэкенда (флаги trial_available и т. п.).
+
+    Заодно передаёт бэкенду актуальный ник (`event.from_user.username`), чтобы тот
+    держал его в базе и в описании пользователя в панели.
+    """
+    return await backend.register(telegram_id, username)
 
 
 async def load_subscription(backend: BackendClient, telegram_id: int) -> Subscription | None:
@@ -156,7 +160,7 @@ async def show_menu(
         True, если экран показан или изменён.
     """
     try:
-        user = await load_user(backend, tg_user.id)
+        user = await load_user(backend, tg_user.id, tg_user.username)
         sub = await load_subscription(backend, tg_user.id) if user.has_remnawave_account else None
     except BackendError as e:
         logger.warning("show_menu failed for %s: %r", tg_user.id, e)
@@ -175,7 +179,7 @@ async def show_menu(
 async def show_no_subscription(event: Event, backend: BackendClient, telegram_id: int) -> bool:
     """Экран «Подписки нет»: предлагает триал (если доступен) или тарифы."""
     try:
-        user = await load_user(backend, telegram_id)
+        user = await load_user(backend, telegram_id, event.from_user.username)
     except BackendError as e:
         logger.warning("show_no_subscription failed for %s: %r", telegram_id, e)
         await render_error(event)

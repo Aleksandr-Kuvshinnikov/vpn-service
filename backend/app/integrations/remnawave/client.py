@@ -155,6 +155,8 @@ class RemnawaveClient:
         expire_at: datetime,
         squad_uuids: list[str],
         device_limit: int | None = None,
+        telegram_id: int | None = None,
+        description: str | None = None,
     ) -> RemnawaveUser:
         """Создаёт пользователя в панели с заданным сроком подписки.
 
@@ -169,6 +171,10 @@ class RemnawaveClient:
             squad_uuids: UUID внутренних сквадов, к которым привязывается пользователь.
             device_limit: Сколько устройств (HWID) может подключить пользователь.
                 Если не указан, поле не отправляется, и действует общий лимит панели.
+            telegram_id: Telegram ID пользователя; панель показывает его в карточке.
+                Если не указан, поле не отправляется.
+            description: Заметка в карточке пользователя (у нас — ник и наш ID).
+                Если не указана, поле не отправляется.
 
         Returns:
             Созданный пользователь.
@@ -186,10 +192,45 @@ class RemnawaveClient:
         }
         if device_limit is not None:
             body["hwidDeviceLimit"] = device_limit
+        if telegram_id is not None:
+            body["telegramId"] = telegram_id
+        if description is not None:
+            body["description"] = description
 
         new_user = await self._request("POST", "/api/users", json=body)
 
         return RemnawaveUser.model_validate(new_user)
+
+    async def update_info(
+        self, user_id: int, telegram_id: int | None, description: str | None
+    ) -> RemnawaveUser:
+        """Обновляет в панели Telegram ID и заметку пользователя.
+
+        Нужна, чтобы у пользователей, созданных до появления привязки, в карточке
+        тоже были Telegram ID и ник. Поле, для которого передан None, не отправляется
+        и в панели остаётся как было (а не очищается).
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+            telegram_id: Telegram ID или None, если менять не нужно.
+            description: Заметка в карточке или None, если менять не нужно.
+
+        Returns:
+            Обновлённый пользователь из панели.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        body: dict = {"id": user_id}
+        if telegram_id is not None:
+            body["telegramId"] = telegram_id
+        if description is not None:
+            body["description"] = description
+
+        data = await self._request("PATCH", "/api/users", json=body)
+
+        return RemnawaveUser.model_validate(data)
 
     async def get_devices_count(self, user_id: int) -> int:
         """Возвращает, сколько устройств (HWID) сейчас зарегистрировано у пользователя.

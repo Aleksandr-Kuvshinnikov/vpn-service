@@ -1,5 +1,6 @@
 """Сервис подписок: выдача и продление доступа через Remnawave."""
 
+import logging
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -10,11 +11,13 @@ from app.core.config import Settings
 from app.core.exceptions import SubscriptionNotFound, TrialAlreadyUsed
 from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
-from app.integrations.remnawave.exceptions import RemnawaveConflict
+from app.integrations.remnawave.exceptions import RemnawaveConflict, RemnawaveError
 from app.integrations.remnawave.schemas import RemnawaveUser
 from app.models import User
 from app.repositories.payment import PaymentRepository
 from app.repositories.user import UserRepository
+
+logger = logging.getLogger(__name__)
 
 TRIAL_PLAN_TITLE = "Пробный период"
 
@@ -66,6 +69,23 @@ class SubscriptionService:
         self.remnawave = remnawave
         self.settings = settings
 
+    @staticmethod
+    def _panel_description(user: User) -> str:
+        """Собирает заметку для карточки пользователя в панели.
+
+        По ней поддержка находит человека в панели: «@nick | id 18», а без ника — «id 18».
+        Здесь `id` — наш ID пользователя (тот же, что в username панели `user_{id}`).
+
+        Args:
+            user: Пользователь, для которого строится заметка.
+
+        Returns:
+            Строка для поля `description`.
+        """
+        if user.telegram_username:
+            return f"@{user.telegram_username} | id {user.id}"
+        return f"id {user.id}"
+
     async def start_trial(self, user: User) -> RemnawaveUser:
         """Активирует пробный период пользователя.
 
@@ -108,6 +128,11 @@ class SubscriptionService:
         3. Подписка истекла — новая дата считается от «сейчас», чтобы
            не выдавать доступ «задним числом».
 
+        В карточку пользователя в панели при этом записываются Telegram ID и заметка
+        с ником (`_panel_description`): при создании — вместе с пользователем, у
+        существующего — отдельным запросом перед продлением. Ошибка этого запроса
+        только логируется и продление не блокирует.
+
         Действие определяется сравнением `expire_at` с текущим временем, а не
         по `status`: статус в панели обновляется с задержкой.
 
@@ -131,6 +156,8 @@ class SubscriptionService:
                     now + timedelta(days=days),
                     [self.settings.remnawave_squad_uuid],
                     device_limit=self.settings.device_limit,
+                    telegram_id=user.telegram_id,
+                    description=self._panel_description(user),
                 )
 
             except RemnawaveConflict:
@@ -141,6 +168,15 @@ class SubscriptionService:
             return rw_user
 
         rw_user = await self.remnawave.get_user(user.remnawave_id)
+
+        # Сведения о человеке в карточке — удобство для поддержки, а не условие продления:
+        # если панель на этот запрос не ответила, срок всё равно нужно продлить.
+        try:
+            await self.remnawave.update_info(
+                rw_user.id, user.telegram_id, self._panel_description(user)
+            )
+        except RemnawaveError as e:
+            logger.warning("Panel info update for user %s failed: %r", user.id, e)
 
         if rw_user.expire_at > now:
             return await self.remnawave.extend(rw_user.id, days)

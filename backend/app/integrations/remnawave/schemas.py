@@ -22,6 +22,8 @@ class RemnawaveUser(BaseModel):
         expire_at: Момент окончания подписки.
         subscription_url: Ссылка на подписку для VPN-клиента.
         hwid_device_limit: Личный лимит устройств; None, если задан только общий лимит панели.
+        telegram_id: Telegram ID, записанный в карточке пользователя; None, если не задан.
+        description: Заметка в карточке пользователя; None, если не задана.
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
@@ -32,3 +34,5 @@ class RemnawaveUser(BaseModel):
     expire_at: datetime
     subscription_url: str
     hwid_device_limit: int | None = None
+    telegram_id: int | None = None
+    description: str | None = None

@@ -34,9 +34,11 @@
      │  платит на странице платёжки ──────────────────────────────────────────────────────────────────►│
      │                      │                              │                                         │
      │                      │                              │◄──── POST /api/v1/payments/webhook/<имя> ┤
-     │                      │                              │  PaymentService.handle_webhook:         │
-     │                      │                              │   parse_webhook (подпись, статус)       │
+     │                      │                              │  payment_webhook: parse_webhook         │
+     │                      │                              │   (подпись, статус; None → сразу 200)   │
+     │                      │                              │  PaymentService.handle_event:           │
      │                      │                              │   get_for_update (блокировка строки)    │
+     │                      │                              │   сверка суммы с нашим платежом         │
      │                      │                              │   mark_succeeded + activate_plan ──────►│ Remnawave: +дни подписки
      │                      │                              │   один commit                           │
      │                      │                              ├─ ответ платёжке 200 {"ok": true} ──────►│
@@ -54,16 +56,17 @@
 | `internal.py: list_plans` | Отдаёт тарифы из `PLANS` (цены только в бэкенде) | Бот |
 | `internal.py: create_new_payment` | Принимает `{"plan": "1m"}`, возвращает ссылку | Бот |
 | `PaymentService.create_payment` | Создаёт платёж `pending`, регистрирует его в платёжке, сохраняет её ID | `create_new_payment` |
-| `payments.py: payment_webhook` | Публичный приём вебхука `/webhook/{provider}`, отдаёт сырое тело в сервис | Платёжка |
+| `payments.py: payment_webhook` | Публичный приём вебхука `/webhook/{provider}`: отдаёт сырое тело платёжке на разбор; если разбирать нечего (`None`) — сразу 200, иначе передаёт событие сервису | Платёжка |
 | `deps.py: build_provider` | Создаёт платёжку по имени (`None`, если такой нет) | Настройка `payment_provider` и адрес вебхука |
-| `PaymentProvider.parse_webhook` | Проверяет подпись и превращает вебхук в `PaymentEvent` (ID платежа + статус) | `handle_webhook` |
-| `PaymentService.handle_webhook` | Главная логика: что делать с платежом, когда пришёл вебхук | `payment_webhook` |
-| `PaymentRepository.get_for_update` | Находит платёж по ID платёжки и блокирует строку | `handle_webhook` |
-| `SubscriptionService.activate_plan` | Добавляет дни тарифа (и бонус триала, если он не брался) в Remnawave | `handle_webhook` |
+| `PaymentProvider.parse_webhook` | Проверяет подпись и превращает вебхук в `PaymentEvent` (ID платежа, статус, сумма) или `None`, если менять в платеже нечего | `payment_webhook` |
+| `PaymentService.handle_event` | Главная логика: что делать с платежом, когда пришло событие платёжки | `payment_webhook` |
+| `PaymentRepository.get_for_update` | Находит платёж по ID платёжки и блокирует строку | `handle_event` |
+| `SubscriptionService.activate_plan` | Добавляет дни тарифа (и бонус триала, если он не брался) в Remnawave | `handle_event` |
 | `notify_payment_received` | После ответа шлёт пользователю сообщение в Telegram | Фоновая задача вебхука |
 
 Статусы платежа: `pending` (ждём оплату) → `succeeded` (оплачен) или `canceled` (отменён).
-Из `succeeded` и `canceled` платёж больше не меняется.
+Из `succeeded` платёж больше не меняется. Из `canceled` он может перейти в `succeeded` только
+как поздняя оплата (см. ниже).
 
 ## Что отвечает вебхук
 
@@ -72,10 +75,13 @@
 | Оплата прошла | 200 | Всё сохранено, подписка продлена |
 | Повторный вебхук того же платежа | 200, ничего не меняется | Платёж уже не `pending` |
 | Платёж нам неизвестен | 200 и предупреждение в логе | Повторять запрос нет смысла |
+| Событие без изменений (создан, тестовое в проде, возврат, неизвестное) | 200, БД и панель не трогаем | Платёжка проверена, делать нечего |
+| Сумма в вебхуке не совпала с суммой платежа | 200 и `ERROR` в логе «needs manual check», доступ не выдаём | Подмена или ошибка платёжки — разбираем вручную, платёж остаётся `pending` |
 | Неизвестное имя платёжки в адресе | 404, БД не трогаем | Такой платёжки у нас нет |
 | Мусор в теле или неверная подпись | 400 `Invalid webhook` | Причина только в логе, наружу не отдаём |
 | Не удалось продлить подписку (Remnawave недоступен) | 503 | Платёжка повторит вебхук позже |
-| Пришло `succeeded` по уже отменённому платежу | 200 и `ERROR` в логе «needs manual check» | Деньги списаны, а доступ не выдан — разбираем вручную |
+| Пришло `succeeded` по уже отменённому платежу, сумма совпала | 200, платёж становится `succeeded`, доступ выдан, `WARNING` «late payment» | Деньги списаны после отмены — это поздняя оплата |
+| То же, но сумма не совпала или её нет в вебхуке | 200 и `ERROR` в логе «needs manual check», доступ не выдан | Деньги списаны, а проверить нечем — разбираем вручную |
 
 ## Почему `FOR UPDATE`
 
@@ -90,7 +96,7 @@
 
 ## Почему один `commit`
 
-В `handle_webhook` три действия: пометить платёж оплаченным, продлить подписку (это ещё и
+В `handle_event` три действия: пометить платёж оплаченным, продлить подписку (это ещё и
 запись `remnawave_id`/`trial_used_at` у пользователя), отправить данные для уведомления.
 Первые два делаются **в одной транзакции и сохраняются одним `commit` в конце**:
 
@@ -123,22 +129,80 @@ Remnawave находится за пределами нашей БД, и общ�
      чтобы повтор не создал второй платёж. Возвращает `CreatedPayment(provider_payment_id, confirmation_url)`;
    - `parse_webhook(body, headers)` — **проверка подписи по сырым байтам** тела и секрету из настроек;
      при неверной подписи `raise InvalidWebhook("...")`. Статус платёжки приводится к
-     `PaymentStatus` (`succeeded` / `canceled`; промежуточные статусы вроде «в обработке» — тоже
-     `InvalidWebhook` или игнор, оплатой они не считаются).
+     `PaymentStatus` (`succeeded` / `canceled`; промежуточные статусы вроде «в обработке»
+     возвращаются как `None`, оплатой они не считаются).
 2. **Ветка в `build_provider`** (`app/api/deps.py`): `if name == "yookassa": return YooKassaProvider(...)`.
    Ключи и секреты платёжки добавить в `Settings` и `.env.example`, а в `.env` на сервере указать
    `PAYMENT_PROVIDER=yookassa`. Если платёжке нужен общий HTTP-клиент, создать его в `lifespan`
    по образцу Remnawave и Telegram.
-3. **Сумма в `PaymentEvent`.** Сейчас событие знает только ID и статус. Добавить поле
-   `amount_kopecks` и в `handle_webhook` перед выдачей доступа сравнить его с `payment.amount_kopecks`;
-   при расхождении — `logger.error(... needs manual check)` и ничего не выдавать. Это защита от
-   подмены суммы и ошибок на стороне платёжки.
+3. **Сумма в `PaymentEvent`.** Если платёжка присылает сумму, заполните `amount_kopecks`:
+   `handle_event` перед выдачей доступа сравнит её с `payment.amount_kopecks`; при расхождении
+   напишет `logger.error(... needs manual check)` и ничего не выдаст. Это защита от подмены суммы
+   и ошибок на стороне платёжки. Если сумму платёжка не присылает — оставьте `None`, сверка пропускается.
+   Событие, которое менять в платеже не должно (промежуточное, тестовое, неизвестное),
+   `parse_webhook` возвращает как `None`: эндпоинт ответит 200 и в сервис не пойдёт.
 4. Убедиться, что адрес вебхука доступен платёжке из интернета (HTTPS) и прописан в её кабинете:
    `https://<домен>/api/v1/payments/webhook/<имя>`, где `<имя>` — то же, что `name` провайдера
    и ветка в `build_provider` (например, `https://example.com/api/v1/payments/webhook/yookassa`).
 
 `FakeProvider` для сервера не годится: у него нет подписи, и вебхук может прислать кто угодно,
 кто знает ID платежа. Поэтому `payment_provider` обязательная настройка без значения по умолчанию.
+
+## RollyPay
+
+Платёжка `rollypay` (`app/integrations/payments/rollypay.py`), документация: <https://docs.rollypay.io>.
+
+**Как работает.**
+- Создание платежа: `POST https://rollypay.io/api/v1/payments` с заголовками `X-API-Key` и
+  `X-Nonce` (новый uuid4 на каждый запрос). Тело: `amount` — строка в рублях (`"120.00"`, из копеек
+  без float), `payment_currency: "RUB"`, `order_id` = наш `payment.id`, `description`, `test`.
+  Из ответа берутся `payment_id` (сохраняется как `provider_payment_id`) и `pay_url` (ссылка для пользователя).
+  Таймаут 10 секунд; сетевой сбой, не-2xx или ответ без `payment_id`/`pay_url` — `PaymentProviderError`,
+  бэкенд отвечает 502, бот показывает «Сервис временно недоступен».
+- Вебхук: подпись `X-Signature` — hex HMAC-SHA256 от `X-Timestamp + "." + сырое тело` ключом
+  `signing_secret` кассы; сравнение `hmac.compare_digest`. Нет заголовков или подпись неверна — 400.
+  Окно допустимого времени `X-Timestamp` RollyPay не описывает, по времени вебхук не отбраковывается:
+  повтор безопасен (платёж обрабатывается один раз, см. «Почему `FOR UPDATE`»).
+
+**Как события превращаются в статусы.**
+
+| `event_type` | Что делаем |
+|---|---|
+| `payment.paid` | `succeeded`, сумма из вебхука сверяется с нашей |
+| `payment.canceled`, `payment.expired` | `canceled` |
+| `payment.created` | игнорируем, 200 |
+| `payment.chargeback`, `payment.refunded`, `refund_request.completed` | игнорируем, 200 и `WARNING` «needs manual check» — подписку автоматически не отзываем |
+| прочие (`payout.completed` и др.) | игнорируем, 200, запись в лог |
+| любое событие с `test: true` (или заголовком `X-Test-Mode: true`) при `ROLLYPAY_TEST=false` | игнорируем, 200: иначе тест-платёж можно «оплатить» кнопкой и получить подписку бесплатно |
+
+Поздняя оплата после `payment.expired` (RollyPay допускает её): если сумма в `payment.paid` совпала
+с нашей, платёж из `canceled` переходит в `succeeded`, подписка продлевается, а в логе остаётся
+`WARNING` «late payment». Если суммы нет или она другая, доступ не выдаётся, в логе `ERROR`
+«needs manual check».
+
+**Настройка кассы.**
+1. В кабинете RollyPay создайте кассу, возьмите `api_key` и `signing_secret`.
+2. Укажите в кассе адрес для вебхуков (`callback_url`):
+   `https://climbvpn.makefuture.space/api/v1/payments/webhook/rollypay`. Он задаётся в кабинете,
+   а не в запросе создания платежа. Снаружи этот путь открыт Caddy на ru-sub
+   (`/api/v1/payments/webhook/*`, кроме `fake`).
+3. Переменные окружения бэкенда (на сервере — `/opt/vpn-env/backend.env`):
+
+| Переменная | Значение |
+|---|---|
+| `ROLLYPAY_API_KEY` | ключ API кассы |
+| `ROLLYPAY_SIGNING_SECRET` | секрет подписи вебхуков кассы |
+| `ROLLYPAY_BASE_URL` | `https://rollypay.io` (по умолчанию) |
+| `ROLLYPAY_TEST` | `false` на сервере; `true` — только для проверки в sandbox |
+| `PAYMENT_PROVIDER` | `rollypay` |
+| `PAYMENTS_ENABLED` | `true` — включает кнопки оплаты в боте |
+
+Без `ROLLYPAY_API_KEY` и `ROLLYPAY_SIGNING_SECRET` платёжка считается неподключённой: вебхук
+отвечает 404 (подпись пустым секретом проверять нельзя), создание платежа падает с `RuntimeError`.
+
+**Проверка в sandbox.** Поставьте `ROLLYPAY_TEST=true`, создайте платёж: на странице оплаты будет
+баннер «Тестовый режим» и кнопка симуляции результата; после неё придёт вебхук с `test: true`,
+который при включённом тестовом режиме обрабатывается как обычный. Потом верните `false`.
 
 ## Как переехать на другую платёжку
 

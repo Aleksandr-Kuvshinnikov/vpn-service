@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 class TelegramUserCreate(BaseModel):
     telegram_id: int
+    username: str | None = None
 
 
 class TelegramUserRead(BaseModel):

@@ -49,7 +49,7 @@ async def list_plans() -> PlansRead:
 async def get_or_create_user(
     data: TelegramUserCreate, auth_service: AuthService = Depends(get_auth_service)
 ) -> TelegramUserRead:
-    user = await auth_service.get_or_create_by_telegram(data.telegram_id)
+    user = await auth_service.get_or_create_by_telegram(data.telegram_id, data.username)
     tg_user = TelegramUserRead(
         id=user.id,
         telegram_id=user.telegram_id,

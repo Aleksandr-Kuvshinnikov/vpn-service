@@ -1,6 +1,7 @@
 """Сервис аутентификации: регистрация, вход, ротация и отзыв refresh-токенов."""
 
 from datetime import UTC, datetime, timedelta
+from enum import Enum
 
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
@@ -18,6 +19,39 @@ from app.core.security import (
 from app.models.user import User
 from app.repositories.refresh import RefreshTokenRepository
 from app.repositories.user import UserRepository
+
+
+class Unset(Enum):
+    """Маркер «значение не передавали», отличный от осмысленного None.
+
+    Нужен там, где None значит «убрать» (например, пользователь удалил ник в Telegram),
+    а «не знаю» должно оставить сохранённое значение нетронутым.
+    """
+
+    UNSET = "unset"
+
+
+UNSET = Unset.UNSET
+
+TELEGRAM_USERNAME_MAX = 32
+
+
+def normalize_username(username: str | None) -> str | None:
+    """Приводит ник из Telegram к виду, который храним: без «@», не длиннее поля в БД.
+
+    Telegram ограничивает ник 32 символами, но лишний символ или пустая строка
+    не должны ломать вход в бота, поэтому значение подрезается, а не отклоняется.
+
+    Args:
+        username: Ник как его прислал бот.
+
+    Returns:
+        Ник или None, если после очистки он пуст.
+    """
+    if username is None:
+        return None
+    cleaned = username.strip().lstrip("@")[:TELEGRAM_USERNAME_MAX]
+    return cleaned or None
 
 
 class TokenPair(BaseModel):
@@ -193,20 +227,38 @@ class AuthService:
         await self.refresh_tokens_repo.revoke(token)
         await self.session.commit()
 
-    async def get_or_create_by_telegram(self, telegram_id: int) -> User:
-        """Находит пользователя по Telegram ID или создаёт нового.
+    async def get_or_create_by_telegram(
+        self, telegram_id: int, username: str | Unset | None = UNSET
+    ) -> User:
+        """Находит пользователя по Telegram ID или создаёт нового, держа ник актуальным.
 
         Вызывается при /start и перед каждым действием из бота (через get_telegram_user).
         Если два запроса одновременно создают одного пользователя, второй получает
         IntegrityError и возвращает уже созданную запись.
+
+        Ник сохраняется только когда он известен вызывающему: `/users` всегда передаёт
+        его (в том числе None, если пользователь ник убрал), а остальные эндпоинты бота
+        ника не знают и передают `UNSET`, чтобы не затереть сохранённый. Если ник не
+        изменился, в БД ничего не пишется.
+
+        Args:
+            telegram_id: ID пользователя в Telegram.
+            username: Ник без «@»; None — ника нет; `UNSET` — ник вызывающему неизвестен.
+
+        Returns:
+            Найденный или созданный пользователь.
         """
+        fix_username = None if isinstance(username, Unset) else normalize_username(username)
 
         db_user = await self.users_repo.get_by_telegram_id(telegram_id)
         if db_user is not None:
+            if not isinstance(username, Unset) and db_user.telegram_username != fix_username:
+                await self.users_repo.set_telegram_username(db_user, fix_username)
+                await self.session.commit()
             return db_user
 
         try:
-            new_user = await self.users_repo.create_from_telegram(telegram_id)
+            new_user = await self.users_repo.create_from_telegram(telegram_id, fix_username)
             await self.session.commit()
             return new_user
 

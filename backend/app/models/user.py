@@ -20,11 +20,14 @@ class User(Base):
         remnawave_id: ID пользователя в Remnawave; None, пока подписка не создавалась.
         is_active: Признак того, что пользователю разрешён вход.
         trial_used_at: Когда активирован пробный период; None — ещё не использовался.
+        telegram_username: Ник в Telegram без «@» (до 32 символов); None, если ника нет или он
+            ещё не передавался. Нужен, чтобы поддержка узнавала человека в панели.
     """
 
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    telegram_username: Mapped[str | None] = mapped_column(String(32))
     email: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     remnawave_id: Mapped[int | None] = mapped_column(unique=True)

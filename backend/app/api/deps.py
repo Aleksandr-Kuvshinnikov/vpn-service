@@ -171,17 +171,24 @@ def get_webhook_provider(provider: str) -> PaymentProvider:
     return built
 
 
-def require_payments_enabled() -> None:
-    """Пропускает запрос, только если оплата включена настройкой `payments_enabled`.
+def require_payments_enabled(tg_id: int) -> None:
+    """Пропускает запрос, только если оплата доступна этому пользователю.
+
+    Оплата включается настройкой `payments_enabled`, а на время проверки её можно
+    ограничить списком `payments_only_for` (см. `Settings.payments_allowed_for`).
+    `tg_id` берётся из пути эндпоинта `/{tg_id}/payments`.
 
     Подключается к эндпоинту создания платежа через `dependencies=[...]`: такие
     зависимости считаются раньше остальных, поэтому при выключенной оплате ответ 503
     приходит до выбора платёжки и обращения к БД. На вебхуки флаг не влияет.
 
+    Args:
+        tg_id: Telegram ID пользователя из пути запроса.
+
     Raises:
-        HTTPException: 503, если оплата выключена.
+        HTTPException: 503, если оплата выключена или недоступна этому пользователю.
     """
-    if not settings.payments_enabled:
+    if not settings.payments_allowed_for(tg_id):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Payments are disabled"
         )

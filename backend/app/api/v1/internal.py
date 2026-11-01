@@ -27,15 +27,20 @@ router = APIRouter(
 
 
 @router.get("/plans")
-async def list_plans() -> PlansRead:
+async def list_plans(tg_id: int | None = None) -> PlansRead:
     """Возвращает тарифы с ценами и признак `payments_enabled` для экрана «Тарифы» в боте.
 
     Вызывается ботом по кнопке «Тарифы», чтобы цены хранились только в бэкенде
     (`PLANS`). Цена отдаётся в целых рублях: копейки в тарифах не предусмотрены.
-    Если оплата выключена, бот показывает цены без кнопок оплаты.
+    Если оплата выключена или недоступна этому пользователю, бот показывает цены без
+    кнопок оплаты. Пока оплата проверяется на узком круге (`payments_only_for`), признак
+    зависит от `tg_id` из запроса; без `tg_id` при непустом списке он ложный.
+
+    Args:
+        tg_id: Telegram ID пользователя, которому показывают тарифы (query-параметр).
     """
     return PlansRead(
-        payments_enabled=settings.payments_enabled,
+        payments_enabled=settings.payments_allowed_for(tg_id),
         plans=[
             PlanRead(
                 code=code, title=info.title, days=info.days, price_rub=info.price_kopecks // 100
@@ -118,7 +123,8 @@ async def create_new_payment(
     Вызывается ботом, когда пользователь выбрал тариф. Подписка здесь не продлевается —
     только после вебхука об оплате. Неизвестный тариф отсекается схемой (422).
     Пример тела запроса: {"plan": "1m"}; заголовок X-Service-Token обязателен.
-    Если оплата выключена (`payments_enabled=false`) — 503.
+    Если оплата выключена (`payments_enabled=false`) или недоступна этому пользователю
+    (`payments_only_for`) — 503.
     """
 
     url = await service.create_payment(user=user, plan=body.plan)

@@ -180,11 +180,15 @@ class BackendClient:
         )
         return Subscription.model_validate(resp)
 
-    async def get_plans(self) -> PlanCatalog:
-        """Возвращает тарифы с ценами и признак доступности оплаты.
+    async def get_plans(self, telegram_id: int) -> PlanCatalog:
+        """Возвращает тарифы с ценами и признак доступности оплаты для этого пользователя.
 
         Вызывается хендлерами кнопки «Тарифы» и выбора тарифа. Цены хранит
-        бэкенд, поэтому бот не дублирует их у себя.
+        бэкенд, поэтому бот не дублирует их у себя. Telegram ID нужен, потому что на время
+        проверки платёжки оплата может быть включена только для части пользователей.
+
+        Args:
+            telegram_id: ID пользователя в Telegram.
 
         Returns:
             Тарифы (код, название, дни, цена в рублях) и флаг `payments_enabled`.
@@ -193,7 +197,9 @@ class BackendClient:
             BackendUnavailable: Бэкенд недоступен.
             BackendError: Неожиданный ответ бэкенда.
         """
-        resp = await self._request(method="GET", path="/internal/telegram/plans")
+        resp = await self._request(
+            method="GET", path=f"/internal/telegram/plans?tg_id={telegram_id}"
+        )
         return PlanCatalog.model_validate(resp)
 
     async def create_payment(self, telegram_id: int, plan: str) -> PaymentLink:

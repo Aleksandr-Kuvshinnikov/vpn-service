@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[3]
@@ -34,6 +35,9 @@ class Settings(BaseSettings):
         payments_enabled: Включена ли оплата. По умолчанию выключена: пока нет настоящей
             платёжки, создание платежей отвечает 503, а бот показывает «Оплата скоро появится».
             На обработку вебхуков уже созданных платежей флаг не влияет.
+        payments_only_for: Telegram ID через запятую, которым доступна оплата, пока она проверяется
+            (например, в sandbox платёжки). Если список не пуст, остальным оплата недоступна, даже
+            при `payments_enabled=true`. Пустой список — ограничения нет.
         telegram_api_url: Адрес Telegram Bot API. Меняется, если api.telegram.org недоступен
             с сервера и запросы идут через свой прокси.
         rollypay_api_key: Ключ API кассы RollyPay (заголовок X-API-Key).
@@ -65,11 +69,56 @@ class Settings(BaseSettings):
     bot_token: str
     device_limit: int = 3
     payments_enabled: bool = False
+    payments_only_for: str = ""
     telegram_api_url: str = "https://api.telegram.org"
     rollypay_api_key: str = ""
     rollypay_signing_secret: str = ""
     rollypay_base_url: str = "https://rollypay.io"
     rollypay_test: bool = False
+
+    @field_validator("payments_only_for")
+    @classmethod
+    def check_payments_only_for(cls, value: str) -> str:
+        """Проверяет список Telegram ID при старте, а не при первом платеже.
+
+        Опечатка в списке иначе проявилась бы как 500 на экране «Тарифы» у всех пользователей.
+
+        Args:
+            value: Строка вида "123, 456" или пустая.
+
+        Returns:
+            Исходная строка, если все элементы — целые числа.
+
+        Raises:
+            ValueError: В списке есть не число.
+        """
+        for item in value.split(","):
+            if item.strip() and not item.strip().lstrip("-").isdigit():
+                raise ValueError("PAYMENTS_ONLY_FOR must be comma-separated Telegram IDs")
+        return value
+
+    @property
+    def payments_only_for_ids(self) -> frozenset[int]:
+        """Telegram ID из `payments_only_for`; пустое множество — ограничения нет."""
+        return frozenset(int(i) for i in self.payments_only_for.split(",") if i.strip())
+
+    def payments_allowed_for(self, telegram_id: int | None) -> bool:
+        """Можно ли этому пользователю создавать платежи.
+
+        Оплата должна быть включена (`payments_enabled`), а если задан список
+        `payments_only_for`, пользователь обязан в нём быть. Пользователь без Telegram ID
+        при непустом списке не проходит.
+
+        Args:
+            telegram_id: Telegram ID пользователя или None, если он неизвестен.
+
+        Returns:
+            True, если оплата для него доступна.
+        """
+        if not self.payments_enabled:
+            return False
+        only_for = self.payments_only_for_ids
+        return not only_for or telegram_id in only_for
 
     @property
     def database_url(self) -> str:

@@ -226,7 +226,7 @@ async def show_key(event: Event, backend: BackendClient, telegram_id: int) -> bo
 async def show_plans(event: Event, backend: BackendClient, telegram_id: int) -> bool:
     """Экран «Тарифы»: кнопка на каждый тариф с ценой, цены берутся у бэкенда."""
     try:
-        catalog = await backend.get_plans()
+        catalog = await backend.get_plans(telegram_id)
     except BackendError as e:
         logger.warning("get_plans failed for %s: %r", telegram_id, e)
         await render_error(event)
@@ -422,7 +422,7 @@ async def on_plan(callback: CallbackQuery, backend: BackendClient) -> None:
     """
     code = callback.data.removeprefix(CB_PLAN_PREFIX)
     try:
-        catalog = await backend.get_plans()
+        catalog = await backend.get_plans(callback.from_user.id)
         if not catalog.payments_enabled:
             # Кнопка из старого сообщения, пока оплата была включена.
             text = plans_soon_text(catalog.plans, settings.docs_offer_url)

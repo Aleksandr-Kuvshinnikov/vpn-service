@@ -11,7 +11,8 @@
                                   bot ──http://backend:8000/api/v1──┤
                                                                     └──► db (Postgres, порт наружу не открыт)
 
-backend ──► https://m5g.makefuture.space (панель Remnawave, напрямую)
+backend ──► https://m5g.makefuture.space (панель Remnawave, напрямую; панель открыта только для ru-sub,
+            польской ноды и SSH-туннеля, см. «Доступ к панели Remnawave»)
 backend, bot ──► Telegram через прокси на польской ноде (steal.makefuture.space:8445)
 ```
 
@@ -154,6 +155,72 @@ docker compose ps && docker compose logs --tail=30 backend bot
 Миграции откатываются отдельно и только вручную: `docker compose exec backend alembic downgrade -1`.
 Если миграция изменила данные необратимо, восстановите базу из дампа, сделанного перед обновлением.
 
+## Доступ к панели Remnawave
+
+Панель живёт на DE (`217.60.183.29`, `https://m5g.makefuture.space`) и из интернета закрыта: Caddy на DE
+пропускает на неё только нужные адреса, остальным обрывает соединение без ответа (`abort`).
+Настройка лежит на DE в `/opt/remnawave/caddy/Caddyfile` (в репозиторий не входит), блок `m5g`:
+
+```
+@allowed remote_ip 94.228.166.215 217.60.33.160 172.18.0.1
+handle @allowed {
+        encode
+        reverse_proxy * http://remnawave:3000
+}
+handle {
+        abort
+}
+```
+
+| Адрес | Кто | Зачем |
+|---|---|---|
+| `94.228.166.215` | ru-sub, backend | API панели: пользователи, продление, устройства |
+| `217.60.33.160` | польская нода | подписки: Caddy на PL проксирует `/api/sub/*` на панель |
+| `172.18.0.1` | шлюз docker-сети DE | админка через SSH-туннель (см. ниже) |
+
+Подписки пользователей идут цепочкой `sub.makefuture.space` (ru-sub) → PL `:8444` → панель, поэтому
+из внешнего мира в панель напрямую ходить не нужно. Сертификат панели продлевается по HTTP-01 на порту 80,
+он под правило не попадает.
+
+**Если у ru-sub или PL сменится IP**, панель для них закроется: backend перестанет продлевать подписки,
+а `/api/sub/*` начнёт отвечать ошибкой. Тогда нужно поправить адреса в `@allowed`.
+
+### Вход в админку через SSH-туннель (Windows)
+
+Адрес `172.18.0.1` Caddy видит у соединений, которые приходят на DE по `127.0.0.1:443`, то есть из туннеля
+(так docker показывает локальные соединения). Внешний клиент с этого адреса прийти не может.
+
+1. Один раз добавить в `C:\Windows\System32\drivers\etc\hosts` (Блокнот от администратора) строку
+   `127.0.0.1 m5g.makefuture.space` и выполнить `ipconfig /flushdns`. Пока строка есть, а туннеля нет,
+   панель по имени с этого ПК не открывается: на время работы без туннеля её комментируют.
+2. Открыть туннель (окно оставить открытым):
+   ```powershell
+   ssh -N -o ExitOnForwardFailure=yes -L 443:127.0.0.1:443 root@217.60.183.29
+   ```
+   На рабочем столе для этого лежит `panel.bat`: он открывает туннель в отдельном окне и через 3 секунды
+   `https://m5g.makefuture.space`. Порт 443 на ПК должен быть свободен:
+   `Get-NetTCPConnection -LocalPort 443 -State Listen`.
+3. Проверка: `ping m5g.makefuture.space` отвечает `127.0.0.1`, `curl.exe -sI https://m5g.makefuture.space/`
+   отдаёт `HTTP/1.1 200`, в браузере открывается страница входа с настоящим сертификатом.
+
+SSH на DE (порт 22) правило не затрагивает: если панель не открывается, зайдите по SSH и посмотрите
+`docker logs caddy` и `docker ps`.
+
+### Изменить список адресов или откатить
+
+```bash
+ssh root@217.60.183.29
+cd /opt/remnawave/caddy
+cp -p Caddyfile Caddyfile.bak-$(date +%Y%m%d)           # копия перед правкой
+nano Caddyfile                                           # правим @allowed (правка на месте: файл смонтирован в контейнер)
+docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker exec caddy caddy reload   --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Если `validate` вернул ошибку, `reload` не выполняйте: верните копию (`cat Caddyfile.bak-… > Caddyfile`).
+Полный откат (панель снова открыта всем) — вернуть версию Caddyfile без `@allowed` и выполнить `reload`.
+Перезапускать контейнеры Caddy и панели при этом не нужно.
+
 ## Если панель с ru-sub снова станет недоступна (запасной вариант)
 
 Сейчас бэкенд ходит в панель напрямую: `REMNAWAVE_BASE_URL=https://m5g.makefuture.space`
@@ -173,6 +240,9 @@ docker compose ps && docker compose logs --tail=30 backend bot
 2. `ufw allow from 94.228.166.215 to any port 8446 proto tcp`, перезапустить `selfsteal`.
 3. В `/opt/vpn-env/backend.env`: `REMNAWAVE_BASE_URL=https://steal.makefuture.space:8446`, затем
    `docker compose up -d backend`.
+
+Польская нода (`217.60.33.160`) уже есть в списке адресов панели, так что этот запасной путь работает
+и при закрытой панели.
 
 Заголовки `X-Forwarded-For` и `X-Forwarded-Proto` ставит сам Caddy, а `Host` подменяется на домен панели,
 поэтому панель видит обычный запрос по HTTPS. Доступ защищён Bearer-токеном панели, как и при прямом обращении.

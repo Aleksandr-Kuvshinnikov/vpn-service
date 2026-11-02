@@ -34,3 +34,33 @@ climbvpn.makefuture.space {
 		respond 404
 	}
 }
+
+# Страница-визитка на корневом домене (его требует платёжка FreeKassa: поддомены не принимаются).
+# Файлы лежат в /opt/subproxy/site (в контейнере /srv/site), остальные пути — 404.
+makefuture.space {
+	# Главная страница.
+	@home path /
+	handle @home {
+		root * /srv/site
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	# Файлы подтверждения домена платёжки: /<имя> отдаётся из /opt/subproxy/site/verify/<имя>.
+	# Только один сегмент пути без точки в начале, поэтому вложенных путей и скрытых файлов нет;
+	# нет файла — 404.
+	@verify path_regexp ^/[A-Za-z0-9_-][A-Za-z0-9._-]*$
+	handle @verify {
+		root * /srv/site/verify
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
+}
+
+www.makefuture.space {
+	redir https://makefuture.space{uri} permanent
+}

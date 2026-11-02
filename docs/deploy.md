@@ -6,7 +6,8 @@
 ```
 Интернет ──443──► Caddy (контейнер subproxy, network_mode: host)
                     ├─ sub.makefuture.space      /api/sub/*  ──► польская нода :8444 ──► панель
-                    └─ climbvpn.makefuture.space             ──► 127.0.0.1:8000 (backend)
+                    ├─ climbvpn.makefuture.space             ──► 127.0.0.1:8000 (backend)
+                    └─ makefuture.space (и www)              ──► статика /opt/subproxy/site (визитка)
                                                                     │  внутренняя сеть compose
                                   bot ──http://backend:8000/api/v1──┤
                                                                     └──► db (Postgres, порт наружу не открыт)

@@ -7,3 +7,4 @@ services:
     volumes:
       - /opt/subproxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - /opt/subproxy/data:/data
+      - /opt/subproxy/site:/srv/site:ro

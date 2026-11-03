@@ -56,6 +56,16 @@ makefuture.space {
 		file_server
 	}
 
+	# Страница «Приложения»: /apps отдаёт apps.html (сам apps.html по прямому имени закрыт).
+	# Стоит выше verify, иначе /apps попал бы под его шаблон имени файла.
+	@apps path /apps /apps/
+	handle @apps {
+		rewrite * /apps.html
+		root * /srv/site
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
 	# Адреса возврата платёжки после оплаты (успех и отказ): ведут в бота. Параметры запроса отбрасываются.
 	# Стоят выше verify, иначе /success и /fail попали бы под его шаблон имени файла.
 	@back path /success /success/ /fail /fail/

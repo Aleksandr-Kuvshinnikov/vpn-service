@@ -34,7 +34,7 @@ class Subscription(BaseModel):
     Attributes:
         status: Статус в Remnawave: ACTIVE, EXPIRED, DISABLED или LIMITED.
         expire_at: Дата окончания подписки (UTC).
-        subscription_url: Ссылка подписки для вставки в приложение.
+        subscription_url: Ссылка подписки для вставки в Happ.
         devices_used: Сколько устройств уже зарегистрировано.
         device_limit: Сколько устройств разрешено.
         days_left: Сколько суток осталось (0, если подписка истекла).

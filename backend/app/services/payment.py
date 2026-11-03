@@ -26,10 +26,12 @@ class PaidPayment:
     Attributes:
         telegram_id: Telegram ID пользователя; None, если он пришёл с сайта и в боте не был.
         expire_at: Новая дата окончания подписки (UTC).
+        subscription_url: Ссылка подписки: её можно скопировать кнопкой в уведомлении.
     """
 
     telegram_id: int | None
     expire_at: datetime
+    subscription_url: str
 
 
 class PaymentService:
@@ -169,7 +171,11 @@ class PaymentService:
 
         # Копируем значения в обычный объект до commit: после него к ORM-объектам
         # не обращаемся, так что ленивой загрузки не бывает.
-        paid = PaidPayment(telegram_id=user.telegram_id, expire_at=rw_user.expire_at)
+        paid = PaidPayment(
+            telegram_id=user.telegram_id,
+            expire_at=rw_user.expire_at,
+            subscription_url=rw_user.subscription_url,
+        )
 
         await self.session.commit()
         return paid

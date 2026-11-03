@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 # Защита здесь — проверка подписи вебхука внутри провайдера (parse_webhook).
 router = APIRouter(prefix="/payments", tags=["payments"])
 
+# Telegram принимает в кнопке copy_text не больше 256 символов.
+COPY_TEXT_MAX_LEN = 256
+
 
 async def notify_payment_received(telegram: TelegramClient, paid: PaidPayment) -> None:
     """Сообщает пользователю в Telegram, что оплата получена.
@@ -32,8 +35,18 @@ async def notify_payment_received(telegram: TelegramClient, paid: PaidPayment) -
         return
 
     text = f"✅ Оплата получена! Подписка действует до {paid.expire_at:%d.%m.%Y}"
+    reply_markup = None
+    if len(paid.subscription_url) <= COPY_TEXT_MAX_LEN:
+        text += "\n\nНажмите «📋 Скопировать ключ», затем в Happ — «+» → «Вставить из буфера»."
+        reply_markup = {
+            "inline_keyboard": [
+                [{"text": "📋 Скопировать ключ", "copy_text": {"text": paid.subscription_url}}],
+                [{"text": "🔑 Мой ключ", "callback_data": "key"}],
+            ]
+        }
+
     try:
-        await telegram.send_message(paid.telegram_id, text)
+        await telegram.send_message(paid.telegram_id, text, reply_markup)
     except Exception as e:  # любая ошибка: уведомление не должно ничего ломать
         logger.warning("Payment notification to %s failed: %s", paid.telegram_id, e)
 

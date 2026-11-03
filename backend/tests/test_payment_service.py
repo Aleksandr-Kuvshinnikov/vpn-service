@@ -12,6 +12,7 @@ from app.models.payment import Payment, PaymentStatus
 from app.services.payment import PaymentService
 
 EXPIRE_AT = datetime(2026, 12, 1, tzinfo=UTC)
+SUB_URL = "https://sub.example.com/api/sub/token"
 
 
 class FakePayments:
@@ -39,7 +40,9 @@ class FakeUsers:
 def make_service(payment: Payment | None):
     session = AsyncMock()
     subscriptions = AsyncMock()
-    subscriptions.activate_plan.return_value = SimpleNamespace(expire_at=EXPIRE_AT)
+    subscriptions.activate_plan.return_value = SimpleNamespace(
+        expire_at=EXPIRE_AT, subscription_url=SUB_URL
+    )
     service = PaymentService(session, SimpleNamespace(name="rollypay"), subscriptions)
     service.payments = FakePayments(payment)
     service.users = FakeUsers()
@@ -71,6 +74,7 @@ async def test_paid_activates_plan_and_commits():
     assert paid is not None
     assert paid.telegram_id == 555
     assert paid.expire_at == EXPIRE_AT
+    assert paid.subscription_url == SUB_URL
     assert payment.status == PaymentStatus.SUCCEEDED
     subscriptions.activate_plan.assert_awaited_once()
     session.commit.assert_awaited_once()
@@ -131,6 +135,7 @@ async def test_late_paid_after_cancel_grants_access_when_amount_matches(caplog):
 
     assert paid is not None
     assert paid.expire_at == EXPIRE_AT
+    assert paid.subscription_url == SUB_URL
     assert payment.status == PaymentStatus.SUCCEEDED
     assert payment.paid_at is not None
     subscriptions.activate_plan.assert_awaited_once()

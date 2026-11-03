@@ -45,7 +45,7 @@ class TelegramClient:
         """
         self.http = http
 
-    async def send_message(self, chat_id: int, text: str) -> None:
+    async def send_message(self, chat_id: int, text: str, reply_markup: dict | None = None) -> None:
         """Отправляет пользователю сообщение в HTML-режиме.
 
         Для личных чатов `chat_id` совпадает с Telegram ID пользователя.
@@ -53,16 +53,18 @@ class TelegramClient:
         Args:
             chat_id: Кому отправить (Telegram ID).
             text: Текст сообщения; допустимы HTML-теги Telegram (`<b>`, `<code>`).
+            reply_markup: Inline-клавиатура в формате Bot API (`InlineKeyboardMarkup`) или None.
 
         Raises:
             TelegramError: Сеть недоступна, таймаут или Telegram вернул ошибку
                 (например, пользователь не запускал бота или заблокировал его).
         """
+        payload: dict = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
+
         try:
-            resp = await self.http.post(
-                "sendMessage",
-                json={"chat_id": chat_id, "text": text, "parse_mode": "HTML"},
-            )
+            resp = await self.http.post("sendMessage", json=payload)
         except httpx.HTTPError as e:
             # `from None`: в цепочке исключений httpx может лежать URL с токеном
             raise TelegramError(f"Telegram request failed: {type(e).__name__}") from None

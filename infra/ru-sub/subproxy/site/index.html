@@ -5,141 +5,306 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Climb — защищённое подключение к интернету</title>
 <meta name="description" content="Climb — сервис защищённого подключения к интернету: шифрование трафика, защита в публичных Wi-Fi, приватность. Тарифы от 120 ₽ в месяц, до 3 устройств, пробный период 5 дней.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f6feb'/%3E%3Cpath d='M6 23l7-12 4 7 3-5 6 10z' fill='white'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- Подтверждение домена FreeKassa метатегом (если потребуется): вставьте тег сюда, ниже. -->
 <style>
 :root {
-  --bg: #f6f8fb;
-  --card: #ffffff;
-  --text: #17202e;
-  --muted: #5d6b82;
-  --line: #e1e7f0;
-  --accent: #1f6feb;
-  --accent-text: #ffffff;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e141d;
-    --card: #162030;
-    --text: #e8eef8;
-    --muted: #93a3bb;
-    --line: #25344a;
-    --accent: #4c8dff;
-    --accent-text: #08121f;
-  }
+  --bg: #000;
+  --text: #fff;
+  --muted: #9b9b9b;
+  --soft: #cfcfcf;
+  --line: rgba(255, 255, 255, .11);
+  --card: rgba(255, 255, 255, .045);
+  --card-hover: rgba(255, 255, 255, .07);
+  --font-geo: "Avenir Next", Avenir, Montserrat, "Century Gothic", "URW Gothic", Bahnschrift,
+    "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--text);
-  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 16px/1.65 var(--font-body);
+  background:
+    radial-gradient(1100px 620px at 12% -8%, #1d1d1d 0%, rgba(29, 29, 29, 0) 62%),
+    radial-gradient(900px 700px at 105% 98%, #181818 0%, rgba(24, 24, 24, 0) 58%),
+    var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 820px; margin: 0 auto; padding: 0 20px; }
-header { padding: 28px 0 8px; font-weight: 700; font-size: 20px; letter-spacing: .2px; }
-header span { color: var(--accent); }
-.hero { padding: 28px 0 8px; }
-h1 { font-size: clamp(28px, 6vw, 40px); line-height: 1.2; margin: 0 0 12px; }
-.lead { color: var(--muted); font-size: 18px; margin: 0 0 24px; max-width: 640px; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+a { color: inherit; }
+
+/* Шапка */
+header { padding: 26px 0 0; }
+.brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; }
+.brand img { display: block; width: 38px; height: auto; }
+.wordmark {
+  font-family: var(--font-geo);
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -.035em;
+  text-transform: lowercase;
+}
+
+/* Кнопки */
 .btn {
   display: inline-block;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: #fff;
+  color: #000;
   text-decoration: none;
-  font-weight: 600;
-  padding: 13px 28px;
-  border-radius: 10px;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 15px 38px;
+  border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(255, 255, 255, .12), 0 1px 0 rgba(255, 255, 255, .6) inset;
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
 }
-.btn:hover { filter: brightness(1.08); }
-section { padding: 28px 0 4px; }
-h2 { font-size: 24px; margin: 0 0 14px; }
+.btn:hover { transform: translateY(-1px); background: #f0f0f0; box-shadow: 0 14px 46px rgba(255, 255, 255, .18); }
+.btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* Главный экран */
+.hero { position: relative; text-align: center; padding: 56px 0 46px; }
+.hero::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -40px;
+  width: min(640px, 96vw);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .07);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .055), rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+.hero > * { position: relative; }
+.hero .mark { display: block; margin: 0 auto 26px; width: 118px; height: auto; filter: drop-shadow(0 0 38px rgba(255, 255, 255, .22)); }
+h1 {
+  font-family: var(--font-geo);
+  font-weight: 800;
+  font-size: clamp(32px, 6.4vw, 58px);
+  line-height: 1.08;
+  letter-spacing: -.025em;
+  margin: 0 auto 18px;
+  max-width: 760px;
+}
+.lead { color: var(--muted); font-size: clamp(16px, 2.2vw, 19px); max-width: 640px; margin: 0 auto 32px; }
+.lead b { color: var(--soft); font-weight: 600; }
+.sub { color: var(--muted); font-size: 14px; margin: 16px 0 0; }
+
+/* Разделы */
+section { padding: 38px 0 6px; }
+h2 {
+  font-family: var(--font-geo);
+  font-weight: 700;
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -.02em;
+  margin: 0 0 22px;
+}
+.grid { display: grid; gap: 14px; }
+.grid.two { grid-template-columns: repeat(2, 1fr); }
+.grid.four { grid-template-columns: repeat(4, 1fr); }
+.grid.three { grid-template-columns: repeat(3, 1fr); }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 18px 20px;
+  border-radius: 20px;
+  padding: 24px;
+  backdrop-filter: blur(2px);
+  transition: background .2s ease, border-color .2s ease;
 }
-ul { margin: 0; padding-left: 20px; }
-li { margin: 6px 0; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--line); }
-th { color: var(--muted); font-weight: 500; font-size: 14px; }
-td.price { font-weight: 700; white-space: nowrap; }
-tr:last-child td { border-bottom: 0; }
-.note { color: var(--muted); font-size: 15px; margin: 12px 0 0; }
-a { color: var(--accent); }
-.links a { margin-right: 18px; }
+.card:hover { background: var(--card-hover); border-color: rgba(255, 255, 255, .2); }
+.icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03));
+  border: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.icon svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.card h3 { font-family: var(--font-geo); font-size: 18px; margin: 0 0 6px; letter-spacing: -.01em; }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* Тарифы */
+.plan { text-align: left; }
+.plan .term { color: var(--soft); font-size: 15px; margin: 0 0 14px; }
+.plan .price { font-family: var(--font-geo); font-weight: 800; font-size: 38px; letter-spacing: -.03em; line-height: 1; margin: 0 0 12px; color: #fff; }
+.plan .price small { font-size: 22px; font-weight: 700; margin-left: 4px; color: var(--soft); }
+.plan .dev { color: var(--muted); font-size: 14px; margin: 0; }
+.note { color: var(--muted); font-size: 15px; margin: 20px 0 0; max-width: 760px; }
+
+/* Как начать */
+.step .num {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .28);
+  font-family: var(--font-geo);
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+.cta { text-align: center; padding: 34px 0 8px; }
+
+/* Подвал */
 footer {
-  margin-top: 36px;
-  padding: 22px 0 36px;
+  margin-top: 54px;
+  padding: 30px 0 42px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 14px;
 }
-footer p { margin: 4px 0; }
+.foot { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 24px; }
+.foot .brand img { width: 28px; }
+.foot .wordmark { font-size: 22px; }
+.foot h4 { margin: 0 0 8px; color: var(--soft); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.foot a { display: block; text-decoration: none; color: var(--muted); padding: 2px 0; }
+.foot a:hover { color: #fff; }
+.foot a.brand { display: inline-flex; padding: 0; color: #fff; }
+.foot p { margin: 4px 0; }
+.legal { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.legal p { margin: 3px 0; }
+
+@media (max-width: 860px) {
+  .grid.four { grid-template-columns: repeat(2, 1fr); }
+  .foot { grid-template-columns: 1fr 1fr; }
+  .foot > div:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .wrap { padding: 0 18px; }
+  header { padding-top: 20px; }
+  .hero { padding: 38px 0 34px; }
+  .hero .mark { width: 96px; }
+  .grid.two, .grid.three { grid-template-columns: 1fr; }
+  .grid.four { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .grid.four .card { padding: 18px 16px; border-radius: 16px; }
+  .plan .price { font-size: 30px; }
+  .plan .price small { font-size: 18px; }
+  .btn { display: block; padding: 16px 20px; }
+  section { padding-top: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn, .card { transition: none; }
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<header>Climb</header>
+<header>
+  <a class="brand" href="/" aria-label="Climb">
+    <picture>
+      <source srcset="logo-mark.webp" type="image/webp">
+      <img src="logo-mark.png" width="38" height="34" alt="">
+    </picture>
+    <span class="wordmark">climb</span>
+  </a>
+</header>
 
+<main>
 <div class="hero">
+  <picture>
+    <source srcset="logo-mark.webp" type="image/webp">
+    <img class="mark" src="logo-mark.png" width="118" height="105" alt="Climb">
+  </picture>
   <h1>Защищённое подключение к интернету</h1>
   <p class="lead">Climb — сервис защищённого подключения к интернету: шифрование трафика,
     защита в публичных Wi-Fi, приватность. Оформите подписку в Telegram-боте, добавьте ссылку
     в приложение Happ и подключайтесь на телефоне или компьютере.</p>
   <a class="btn" href="https://t.me/getclimbvpn_bot">Подключить</a>
+  <p class="sub">Пробный период — 5 дней бесплатно</p>
 </div>
 
 <section>
   <h2>Возможности</h2>
-  <div class="card">
-    <ul>
-      <li>Шифрование всего трафика устройства.</li>
-      <li>Защита в публичных Wi-Fi: кафе, отелях, аэропортах.</li>
-      <li>Приватность: провайдер и владелец точки доступа не видят, какие сайты вы открываете.</li>
-      <li>Серверы в Польше и Германии, по два на каждую страну.</li>
-      <li>До 3 устройств на одну подписку.</li>
-      <li>Пробный период — 5 дней бесплатно (один раз для каждого пользователя).</li>
-      <li>Управление подпиской в Telegram-боте: срок, устройства, продление.</li>
-      <li>Работает в приложении Happ для iOS, Android, Windows и macOS.</li>
-    </ul>
+  <div class="grid four">
+    <div class="card">
+      <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-2.9 8.2-7 9.5-4.1-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M9.5 12.2l1.9 1.9 3.3-3.7"/></svg></div>
+      <h3>Шифрование трафика</h3>
+      <p>Шифрование всего трафика устройства.</p>
+    </div>
+    <div class="card">
+      <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9.2a14 14 0 0 1 19 0"/><path d="M5.6 12.6a9.5 9.5 0 0 1 12.8 0"/><path d="M8.8 15.9a5 5 0 0 1 6.4 0"/><circle cx="12" cy="19" r="1.1"/></svg></div>
+      <h3>Публичные Wi&#8209;Fi</h3>
+      <p>Защита в кафе, отелях и аэропортах.</p>
+    </div>
+    <div class="card">
+      <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.4-6 9-6c1.5 0 2.8.4 3.9 1"/><path d="M21 12s-3.4 6-9 6c-1.5 0-2.8-.4-3.9-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M4 4l16 16"/></svg></div>
+      <h3>Приватность</h3>
+      <p>Провайдер и владелец точки доступа не видят, какие сайты вы открываете.</p>
+    </div>
+    <div class="card">
+      <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="12" height="9" rx="1.6"/><path d="M6.5 17.5h5"/><rect x="16.5" y="8.5" width="4.5" height="9" rx="1.2"/></svg></div>
+      <h3>До 3 устройств</h3>
+      <p>Серверы в Польше и Германии, по два на каждую страну. Приложение Happ для iOS, Android, Windows и macOS.</p>
+    </div>
   </div>
 </section>
 
 <section>
   <h2>Тарифы</h2>
-  <div class="card">
-    <table>
-      <thead><tr><th>Срок</th><th>Устройств</th><th>Стоимость</th></tr></thead>
-      <tbody>
-        <tr><td>1 месяц</td><td>до 3</td><td class="price">120 ₽</td></tr>
-        <tr><td>3 месяца</td><td>до 3</td><td class="price">330 ₽</td></tr>
-        <tr><td>6 месяцев</td><td>до 3</td><td class="price">600 ₽</td></tr>
-        <tr><td>12 месяцев</td><td>до 3</td><td class="price">1080 ₽</td></tr>
-      </tbody>
-    </table>
-    <p class="note">Оплата — в Telegram-боте. Доступ продлевается сразу после оплаты.
-      Автоматических списаний нет — каждый период оплачивается отдельно.
-      Новым пользователям доступен пробный период 5 дней.</p>
+  <div class="grid four">
+    <div class="card plan"><p class="term">1 месяц</p><p class="price">120<small>₽</small></p><p class="dev">до 3 устройств</p></div>
+    <div class="card plan"><p class="term">3 месяца</p><p class="price">330<small>₽</small></p><p class="dev">до 3 устройств</p></div>
+    <div class="card plan"><p class="term">6 месяцев</p><p class="price">600<small>₽</small></p><p class="dev">до 3 устройств</p></div>
+    <div class="card plan"><p class="term">12 месяцев</p><p class="price">1080<small>₽</small></p><p class="dev">до 3 устройств</p></div>
   </div>
+  <p class="note">Оплата — в Telegram-боте. Доступ продлевается сразу после оплаты.
+    Автоматических списаний нет — каждый период оплачивается отдельно.
+    Новым пользователям доступен пробный период 5 дней.</p>
 </section>
 
 <section>
-  <h2>Контакты и документы</h2>
-  <div class="card">
-    <p style="margin-top:0">Поддержка: <a href="https://t.me/climbsupport">@climbsupport</a></p>
-    <p class="links" style="margin-bottom:0">
-      <a href="https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-Climb-VPN-10-27">Публичная оферта</a>
-      <a href="https://telegra.ph/Politika-konfidencialnosti-Climb-VPN-10-27">Политика конфиденциальности</a>
-    </p>
+  <h2>Как начать</h2>
+  <div class="grid three">
+    <div class="card step"><div class="num">1</div><h3>Откройте бота</h3>
+      <p>Нажмите «Подключить» и оформите подписку в Telegram-боте: пробный период или тариф.</p></div>
+    <div class="card step"><div class="num">2</div><h3>Добавьте ссылку в Happ</h3>
+      <p>Скопируйте ссылку из раздела «Мой ключ» и вставьте её в приложение Happ.</p></div>
+    <div class="card step"><div class="num">3</div><h3>Подключайтесь</h3>
+      <p>Выберите сервер и нажмите кнопку подключения на телефоне или компьютере.</p></div>
   </div>
+  <div class="cta"><a class="btn" href="https://t.me/getclimbvpn_bot">Подключить</a></div>
 </section>
+</main>
 
 <footer>
-  <p>Исполнитель: Кувшинников Александр Леонидович, ИНН 673110569773, плательщик налога на профессиональный доход.</p>
-  <p>© Climb</p>
+  <div class="foot">
+    <div>
+      <a class="brand" href="/" aria-label="Climb" style="padding:0">
+        <picture>
+          <source srcset="logo-mark.webp" type="image/webp">
+          <img src="logo-mark.png" width="28" height="25" alt="">
+        </picture>
+        <span class="wordmark">climb</span>
+      </a>
+    </div>
+    <div>
+      <h4>Документы</h4>
+      <a href="https://telegra.ph/Publichnaya-oferta-na-okazanie-uslug-Climb-VPN-10-27">Публичная оферта</a>
+      <a href="https://telegra.ph/Politika-konfidencialnosti-Climb-VPN-10-27">Политика конфиденциальности</a>
+    </div>
+    <div>
+      <h4>Поддержка</h4>
+      <a href="https://t.me/climbsupport">@climbsupport</a>
+    </div>
+  </div>
+  <div class="legal">
+    <p>Исполнитель: Кувшинников Александр Леонидович, ИНН 673110569773, плательщик налога на профессиональный доход.</p>
+    <p>© Climb</p>
+  </div>
 </footer>
 
 </div>

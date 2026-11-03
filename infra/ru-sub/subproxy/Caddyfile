@@ -46,6 +46,16 @@ makefuture.space {
 		file_server
 	}
 
+	# Картинки визитки лежат рядом с index.html. Отдаются только перечисленные файлы по имени
+	# (исходник logo-source.png на сервер не выкладывается и наружу не отдаётся).
+	@assets path /logo-mark.png /logo-mark.webp /favicon.png /favicon.ico /apple-touch-icon.png
+	handle @assets {
+		root * /srv/site
+		header X-Content-Type-Options nosniff
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
 	# Адреса возврата платёжки после оплаты (успех и отказ): ведут в бота. Параметры запроса отбрасываются.
 	# Стоят выше verify, иначе /success и /fail попали бы под его шаблон имени файла.
 	@back path /success /success/ /fail /fail/

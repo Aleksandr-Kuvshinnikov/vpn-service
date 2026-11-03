@@ -220,7 +220,7 @@ async def show_key(event: Event, backend: BackendClient, telegram_id: int) -> bo
         await render_error(event)
         return True
 
-    return await render(event, key_text(sub), key_menu())
+    return await render(event, key_text(sub), key_menu(sub.subscription_url))
 
 
 async def show_plans(event: Event, backend: BackendClient, telegram_id: int) -> bool:
@@ -372,7 +372,8 @@ async def on_trial(callback: CallbackQuery, backend: BackendClient) -> None:
         logger.warning("start_trial failed for %s: %r", callback.from_user.id, e)
         await render_error(callback)
     else:
-        await render(callback, f"{TRIAL_ACTIVATED}\n\n{key_text(sub)}", key_menu())
+        text = f"{TRIAL_ACTIVATED}\n\n{key_text(sub)}"
+        await render(callback, text, key_menu(sub.subscription_url))
     finally:
         await callback.answer()
 

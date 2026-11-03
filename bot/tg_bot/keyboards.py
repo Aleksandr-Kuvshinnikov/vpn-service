@@ -1,6 +1,6 @@
 """Inline-клавиатуры бота: единое меню-карточка с навигацией."""
 
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import CopyTextButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from tg_bot.backend.schemas import Plan
@@ -23,6 +23,7 @@ from tg_bot.texts import (
     APPS_PAGE_URL,
     BTN_BACK,
     BTN_CONNECT,
+    BTN_COPY_KEY,
     BTN_DL_ANDROID,
     BTN_DL_APK,
     BTN_DL_APPS,
@@ -50,6 +51,9 @@ from tg_bot.texts import (
     HAPP_SITE_URL,
     HAPP_WINDOWS_URL,
 )
+
+# Telegram принимает в кнопке copy_text не больше 256 символов.
+COPY_TEXT_MAX_LEN = 256
 
 
 def main_menu(trial_available: bool, docs_available: bool = False) -> InlineKeyboardMarkup:
@@ -127,16 +131,24 @@ def subscription_menu() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def key_menu() -> InlineKeyboardMarkup:
-    """Кнопки экрана «Мой ключ»: скачать Happ и вернуться в меню.
+def key_menu(subscription_url: str) -> InlineKeyboardMarkup:
+    """Кнопки экрана «Мой ключ»: скопировать ключ, скачать Happ и вернуться в меню.
+
+    Args:
+        subscription_url: Ссылка подписки; копируется в буфер кнопкой `copy_text`.
+            Telegram принимает до 256 символов, при превышении кнопки копирования нет.
 
     Returns:
-        Один ряд из двух кнопок.
+        Кнопка копирования отдельным рядом (если ссылка влезает) и ряд из двух кнопок.
     """
     builder = InlineKeyboardBuilder()
+    rows = [2]
+    if len(subscription_url) <= COPY_TEXT_MAX_LEN:
+        builder.button(text=BTN_COPY_KEY, copy_text=CopyTextButton(text=subscription_url))
+        rows.insert(0, 1)
     builder.button(text=BTN_DOWNLOAD, callback_data=CB_DOWNLOAD)
     builder.button(text=BTN_BACK, callback_data=CB_MENU)
-    builder.adjust(2)
+    builder.adjust(*rows)
     return builder.as_markup()
 
 

@@ -22,7 +22,7 @@ BTN_MY_SUB = "👤 Моя подписка"
 BTN_PLANS = "💳 Тарифы"
 BTN_HELP = "❓ Помощь"
 BTN_DOCS = "📄 Документы"
-BTN_OFFER = "Пользовательское соглашение"
+BTN_OFFER = "Публичная оферта"
 BTN_PRIVACY = "Политика конфиденциальности"
 BTN_TRIAL = "🎁 Попробовать бесплатно"
 BTN_MY_KEY = "🔑 Мой ключ"
@@ -282,7 +282,7 @@ def offer_line(offer_url: str | None) -> str:
     if not offer_url:
         return ""
 
-    link = f'<a href="{escape(offer_url)}">пользовательского соглашения</a>'
+    link = f'<a href="{escape(offer_url)}">публичной оферты</a>'
     return f"\n\nОплачивая, вы принимаете условия {link}"
 
 

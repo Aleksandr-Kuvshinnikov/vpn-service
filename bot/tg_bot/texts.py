@@ -32,13 +32,16 @@ BTN_BACK = "⬅️ Назад"
 BTN_REFRESH = "🔄 Обновить"
 BTN_YES = "✅ Да"
 BTN_NO = "❌ Нет"
-BTN_DOWNLOAD = "📲 Скачать Happ"
+BTN_DOWNLOAD = "📲 Скачать приложение"
 BTN_PAY = "Оплатить"
-BTN_DL_IOS = "🍎 iOS / macOS (App Store)"
-BTN_DL_ANDROID = "🤖 Android (Google Play)"
-BTN_DL_APK = "📦 Android (APK с GitHub)"
-BTN_DL_WINDOWS = "🪟 Windows"
+BTN_DL_INCY_IOS = "🍎 Incy — iPhone / iPad (App Store)"
+BTN_DL_INCY_ANDROID = "🤖 Incy — Android (Google Play)"
+BTN_DL_IOS = "🍎 Happ — iOS / macOS (App Store)"
+BTN_DL_ANDROID = "🤖 Happ — Android (Google Play)"
+BTN_DL_APK = "📦 Happ — Android (APK с GitHub)"
+BTN_DL_WINDOWS = "🪟 Happ — Windows"
 BTN_DL_SITE = "🌐 Все платформы — happ.su"
+BTN_DL_APPS = "📖 Если приложения нет в App Store"
 
 # Подписи старого нижнего (reply) меню. Оно убрано, но у старых пользователей клавиатура
 # ещё висит в чате: нажатие на неё приходит боту обычным текстом, и мы её снимаем.
@@ -50,7 +53,10 @@ COMMANDS = (
     ("menu", "Главное меню"),
 )
 
-# ── Официальные ссылки на Happ (источник: happ.su) ──
+# ── Ссылки на приложения: Incy (App Store и поиск в Google Play), Happ (источник: happ.su) ──
+INCY_IOS_URL = "https://apps.apple.com/app/incy/id6756943388"
+INCY_ANDROID_URL = "https://play.google.com/store/search?q=incy&c=apps"
+APPS_PAGE_URL = "https://makefuture.space/apps"
 HAPP_IOS_URL = "https://apps.apple.com/us/app/happ-proxy-utility/id6504287215"
 HAPP_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.happproxy"
 HAPP_ANDROID_APK_URL = (
@@ -69,27 +75,28 @@ SERVERS_HINT = (
 HOWTO = (
     "❓ <b>Как подключить</b>\n"
     "\n"
-    "1️⃣ Установите приложение <b>Happ</b>:\n"
-    f'• iOS / macOS: <a href="{HAPP_IOS_URL}">App Store</a>\n'
-    f'• Android: <a href="{HAPP_ANDROID_URL}">Google Play</a> '
-    f'(если Google Play недоступен — <a href="{HAPP_ANDROID_APK_URL}">APK с GitHub</a>)\n'
-    f'• Windows: <a href="{HAPP_WINDOWS_URL}">установщик</a>\n'
-    f'• Все платформы и свежие версии: <a href="{HAPP_SITE_URL}">happ.su</a> — если '
-    "приложение не открывается в App Store вашего региона, смотрите варианты на сайте.\n"
+    "1️⃣ Установите приложение:\n"
+    f'• iPhone / iPad: <a href="{INCY_IOS_URL}">Incy</a> (основной вариант) или '
+    f'<a href="{HAPP_IOS_URL}">Happ Plus / Happ Lite</a> из App Store. '
+    f'Если приложений нет — <a href="{APPS_PAGE_URL}">инструкция</a>\n'
+    f'• Android: <a href="{INCY_ANDROID_URL}">Incy</a> или '
+    f'<a href="{HAPP_ANDROID_URL}">Happ</a> из Google Play '
+    f'(если Google Play недоступен — <a href="{HAPP_ANDROID_APK_URL}">APK Happ с GitHub</a>)\n'
+    f'• Windows / macOS: Incy или Happ, свежие версии — <a href="{HAPP_SITE_URL}">happ.su</a>\n'
     "\n"
     "2️⃣ Получите подписку здесь, в боте: «🎁 Попробовать бесплатно» или «💳 Тарифы».\n"
     "3️⃣ Откройте «🔑 Мой ключ» и скопируйте ссылку (нажмите на неё).\n"
-    "4️⃣ В Happ нажмите «+» → «Вставить из буфера».\n"
+    "4️⃣ В приложении нажмите «+» и вставьте ссылку из буфера обмена.\n"
     "5️⃣ Выберите сервер и нажмите кнопку подключения.\n"
     "\n"
     f"{SERVERS_HINT}"
 )
 
 DOWNLOAD_TEXT = (
-    "📲 <b>Скачать Happ</b>\n"
+    "📲 <b>Скачать приложение</b>\n"
     "\n"
-    "Выберите свою платформу. Если приложение не открывается в App Store вашего "
-    "региона, смотрите варианты на сайте happ.su."
+    "Подходят Incy и Happ. Выберите приложение и платформу. Если приложения нет в "
+    "App Store вашего региона, откройте инструкцию."
 )
 
 UNAVAILABLE = "Сервис временно недоступен, попробуйте позже"
@@ -133,7 +140,7 @@ def welcome_new(name: str) -> str:
         f"✅ <i>{TRIAL_DAYS} дней бесплатно</i>\n"
         f"✅ <i>Безлимитный трафик, до {DEVICE_LIMIT} устройств</i>\n"
         "✅ <i>Подключение с телефона и компьютера</i>\n"
-        "✅ <i>Простое подключение через Happ</i>\n"
+        "✅ <i>Простое подключение через Incy или Happ</i>\n"
         "\n"
         "Нажми «Попробовать бесплатно» 👇"
     )
@@ -204,7 +211,7 @@ def subscription_text(telegram_id: int, sub: Subscription) -> str:
 
 
 def key_text(sub: Subscription) -> str:
-    """Экран «Мой ключ»: ссылка подписки и короткая инструкция по Happ.
+    """Экран «Мой ключ»: ссылка подписки и короткая инструкция по приложению.
 
     Args:
         sub: Подписка пользователя.
@@ -217,9 +224,9 @@ def key_text(sub: Subscription) -> str:
         "\n"
         f"<code>{escape(sub.subscription_url)}</code>\n"
         "\n"
-        "Как добавить в Happ:\n"
+        "Как добавить в приложение (Incy или Happ):\n"
         "1️⃣ Скопируйте ключ (нажмите на него).\n"
-        "2️⃣ В Happ нажмите «+» → «Вставить из буфера».\n"
+        "2️⃣ В приложении нажмите «+» и вставьте ссылку из буфера обмена.\n"
         "3️⃣ Выберите сервер и подключитесь.\n"
         "\n"
         f"{SERVERS_HINT}"

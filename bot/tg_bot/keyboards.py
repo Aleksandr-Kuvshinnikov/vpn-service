@@ -20,10 +20,14 @@ from tg_bot.callbacks import (
     CB_TRIAL,
 )
 from tg_bot.texts import (
+    APPS_PAGE_URL,
     BTN_BACK,
     BTN_CONNECT,
     BTN_DL_ANDROID,
     BTN_DL_APK,
+    BTN_DL_APPS,
+    BTN_DL_INCY_ANDROID,
+    BTN_DL_INCY_IOS,
     BTN_DL_IOS,
     BTN_DL_SITE,
     BTN_DL_WINDOWS,
@@ -47,6 +51,8 @@ from tg_bot.texts import (
     HAPP_IOS_URL,
     HAPP_SITE_URL,
     HAPP_WINDOWS_URL,
+    INCY_ANDROID_URL,
+    INCY_IOS_URL,
 )
 
 
@@ -126,7 +132,7 @@ def subscription_menu() -> InlineKeyboardMarkup:
 
 
 def key_menu() -> InlineKeyboardMarkup:
-    """Кнопки экрана «Мой ключ»: скачать Happ и вернуться в меню.
+    """Кнопки экрана «Мой ключ»: скачать приложение и вернуться в меню.
 
     Returns:
         Один ряд из двух кнопок.
@@ -139,17 +145,20 @@ def key_menu() -> InlineKeyboardMarkup:
 
 
 def download_menu() -> InlineKeyboardMarkup:
-    """Ссылки на скачивание Happ по платформам и возврат на экран «Мой ключ».
+    """Ссылки на скачивание Incy и Happ по платформам и возврат на экран «Мой ключ».
 
     Returns:
         Кнопки-ссылки в один столбец и «Назад».
     """
     builder = InlineKeyboardBuilder()
+    builder.button(text=BTN_DL_INCY_IOS, url=INCY_IOS_URL)
+    builder.button(text=BTN_DL_INCY_ANDROID, url=INCY_ANDROID_URL)
     builder.button(text=BTN_DL_IOS, url=HAPP_IOS_URL)
     builder.button(text=BTN_DL_ANDROID, url=HAPP_ANDROID_URL)
     builder.button(text=BTN_DL_APK, url=HAPP_ANDROID_APK_URL)
     builder.button(text=BTN_DL_WINDOWS, url=HAPP_WINDOWS_URL)
     builder.button(text=BTN_DL_SITE, url=HAPP_SITE_URL)
+    builder.button(text=BTN_DL_APPS, url=APPS_PAGE_URL)
     builder.button(text=BTN_BACK, callback_data=CB_KEY)
     builder.adjust(1)
     return builder.as_markup()

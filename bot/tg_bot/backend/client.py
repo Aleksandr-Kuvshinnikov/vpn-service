@@ -142,7 +142,7 @@ class BackendClient:
             telegram_id: ID пользователя в Telegram.
 
         Returns:
-            Созданная подписка со ссылкой для Happ.
+            Созданная подписка со ссылкой для приложения.
 
         Raises:
             TrialAlreadyUsed: Пробный период уже был использован (409).

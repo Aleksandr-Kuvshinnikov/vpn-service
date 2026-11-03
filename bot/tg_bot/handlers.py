@@ -357,7 +357,7 @@ async def on_docs(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data == CB_DOWNLOAD)
 async def on_download(callback: CallbackQuery) -> None:
-    """Кнопка «Скачать Happ»: ссылки на приложение по платформам."""
+    """Кнопка «Скачать приложение»: ссылки на Incy и Happ по платформам."""
     await answer_after(callback, lambda: render(callback, DOWNLOAD_TEXT, download_menu()))
 
 

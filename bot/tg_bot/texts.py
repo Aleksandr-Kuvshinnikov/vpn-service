@@ -127,12 +127,12 @@ def welcome_new(name: str) -> str:
     """
     return (
         f"Привет, {escape(name)} 👋\n"
-        "Попробуй Climb VPN <u>бесплатно</u>!\n"
+        "Попробуй Climb <u>бесплатно</u>!\n"
         "\n"
-        "🔐 <b>Что ты получишь:</b>\n"
+        "✨ <b>Что ты получишь:</b>\n"
         f"✅ <i>{TRIAL_DAYS} дней бесплатно</i>\n"
         f"✅ <i>Безлимитный трафик, до {DEVICE_LIMIT} устройств</i>\n"
-        "✅ <i>Работает на Wi-Fi и мобильном интернете</i>\n"
+        "✅ <i>Подключение с телефона и компьютера</i>\n"
         "✅ <i>Простое подключение через Happ</i>\n"
         "\n"
         "Нажми «Попробовать бесплатно» 👇"
@@ -153,16 +153,16 @@ def menu_text(name: str, sub: Subscription | None, trial_available: bool) -> str
     greeting = f"👋 Привет, {escape(name)}\n\n"
 
     if sub is not None and is_active(sub):
-        return f"{greeting}🛡 Подписка активна до {format_date(sub.expire_at)}"
+        return f"{greeting}✅ Подписка активна до {format_date(sub.expire_at)}"
 
     if sub is not None:
         ended = format_date(sub.expire_at)
         return f"{greeting}⌛ Подписка закончилась {ended} — продлите её в «Тарифах»"
 
     if trial_available:
-        return f"{greeting}🛡 Подписки нет — попробуйте бесплатно {TRIAL_DAYS} дней"
+        return f"{greeting}➖ Подписки нет — попробуйте бесплатно {TRIAL_DAYS} дней"
 
-    return f"{greeting}🛡 Подписки нет — выберите тариф"
+    return f"{greeting}➖ Подписки нет — выберите тариф"
 
 
 def no_subscription_text(trial_available: bool) -> str:

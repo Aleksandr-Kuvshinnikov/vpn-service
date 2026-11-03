@@ -212,7 +212,7 @@ async def test_create_payment_request_and_response():
         )
 
     provider = make_provider(test=True, transport=httpx.MockTransport(handler))
-    created = await provider.create_payment(payment(12_000), "Climb VPN — 1 месяц")
+    created = await provider.create_payment(payment(12_000), "Climb — 1 месяц")
 
     assert created.provider_payment_id == "pay_9"
     assert created.confirmation_url == "https://pay.example/tok"
@@ -224,7 +224,7 @@ async def test_create_payment_request_and_response():
         "amount": "120.00",
         "payment_currency": "RUB",
         "order_id": "7",
-        "description": "Climb VPN — 1 месяц",
+        "description": "Climb — 1 месяц",
         "test": True,
     }
 

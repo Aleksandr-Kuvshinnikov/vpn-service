@@ -75,7 +75,7 @@ async def remnawave_error(request: Request, exc: RemnawaveError) -> JSONResponse
     logger.error("Remnawave error: %r", exc)
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": "VPN service temporarily unavailable"},
+        content={"detail": "Service temporarily unavailable"},
     )
 
 

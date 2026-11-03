@@ -78,7 +78,7 @@ class PaymentService:
         info = PLANS[plan]
         payment = await self.payments.create(user.id, plan, info.price_kopecks, self.provider.name)
         created = await self.provider.create_payment(
-            payment=payment, description=f"Climb VPN — {info.title}"
+            payment=payment, description=f"Climb — {info.title}"
         )
         await self.payments.set_provider_payment_id(payment, created.provider_payment_id)
         await self.session.commit()

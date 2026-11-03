@@ -66,3 +66,4 @@
 
 Оператор: Кувшинников Александр Леонидович, ИНН 673110569773
 Поддержка: @climbsupport (Telegram)
+E-mail: climbsupports@gmail.com

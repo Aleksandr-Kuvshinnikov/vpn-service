@@ -98,4 +98,5 @@
 ИНН: 673110569773
 Статус: плательщик налога на профессиональный доход
 Поддержка: @climbsupport (Telegram)
+E-mail: climbsupports@gmail.com
 Сайт: https://makefuture.space

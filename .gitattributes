@@ -6,3 +6,8 @@ Dockerfile text eol=lf
 *.sh text eol=lf
 docker-compose*.yml text eol=lf
 deploy/** text eol=lf
+
+# Картинки не конвертировать (под infra/** действует text eol=lf)
+*.png binary
+*.ico binary
+*.webp binary

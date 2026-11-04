@@ -1,6 +1,7 @@
 """FastAPI-зависимости: сервисы, текущий пользователь и клиент Remnawave."""
 
 import hmac
+import logging
 
 from fastapi import Depends, Header, HTTPException, status
 from fastapi.requests import Request
@@ -11,6 +12,9 @@ from app.core.config import settings
 from app.core.exceptions import InvalidToken
 from app.core.security import decode_access_token
 from app.db.session import get_session
+from app.integrations.email.base import EmailSender
+from app.integrations.email.console import ConsoleEmailSender
+from app.integrations.email.smtp import SmtpEmailSender
 from app.integrations.payments.base import PaymentProvider
 from app.integrations.payments.fake import FakeProvider
 from app.integrations.payments.rollypay import RollyPayProvider
@@ -19,8 +23,11 @@ from app.integrations.telegram.client import TelegramClient
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.services.auth import AuthService
+from app.services.email_auth import EmailAuthService
 from app.services.payment import PaymentService
 from app.services.subscription import SubscriptionService
+
+logger = logging.getLogger(__name__)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -62,6 +69,110 @@ async def get_current_user(
         raise InvalidToken()
 
     return user
+
+
+async def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    session: AsyncSession = Depends(get_session),
+) -> User | None:
+    """Как `get_current_user`, но без токена возвращает None вместо ошибки.
+
+    Нужен публичным эндпоинтам, которые отвечают по-разному для гостя и для пользователя
+    (например, `GET /plans`). Невалидный токен всё равно отклоняется: молча превращать
+    его в «гостя» значило бы скрывать от приложения, что сессия закончилась.
+
+    Args:
+        credentials: Bearer-учётные данные из заголовка, если он передан.
+        session: Сессия БД текущего запроса.
+
+    Returns:
+        Активный пользователь или None, если заголовка нет.
+
+    Raises:
+        InvalidToken: Токен передан, но невалиден, или пользователь не найден/деактивирован.
+    """
+    if credentials is None:
+        return None
+    return await get_current_user(credentials, session)
+
+
+def log_client_version(
+    request: Request, x_client: str | None = Header(default=None, alias="X-Client")
+) -> None:
+    """Пишет в лог версию клиента из заголовка `X-Client` (например, `climb-app/0.1`).
+
+    Пока только наблюдение: запросы без заголовка не отклоняются (так можно проверять API
+    через curl). Позже здесь можно отвечать 426 на устаревшие версии.
+
+    Args:
+        request: Текущий запрос (для пути).
+        x_client: Значение заголовка; обрезается, чтобы не раздувать лог.
+    """
+    logger.info("app client=%s path=%s", (x_client or "-")[:64], request.url.path)
+
+
+def get_client_ip(request: Request) -> str:
+    """Возвращает IP клиента для лимитов.
+
+    Uvicorn запущен с `--proxy-headers`, поэтому `request.client` уже содержит адрес
+    из `X-Forwarded-For` от Caddy (порт бэкенда снаружи недоступен).
+
+    Args:
+        request: Текущий запрос.
+
+    Returns:
+        IP клиента или «unknown», если определить не удалось.
+    """
+    return request.client.host if request.client else "unknown"
+
+
+def build_email_sender() -> EmailSender | None:
+    """Создаёт отправитель писем по настройке `email_sender`.
+
+    Консольный отправитель печатает код в лог, поэтому разрешён только в dev-окружении.
+
+    Returns:
+        Отправитель или None, если отправка не настроена (вход по почте тогда отвечает 503).
+    """
+    if settings.email_sender == "console" and settings.app_env == "dev":
+        return ConsoleEmailSender()
+    if settings.email_sender == "smtp":
+        if not settings.smtp_host or not settings.smtp_from:
+            return None
+        return SmtpEmailSender(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            user=settings.smtp_user,
+            password=settings.smtp_password,
+            sender=settings.smtp_from,
+            security=settings.smtp_security,
+            timeout=settings.smtp_timeout,
+        )
+    return None
+
+
+async def get_email_auth_service(
+    session: AsyncSession = Depends(get_session),
+) -> EmailAuthService:
+    """Создаёт `EmailAuthService` на сессии запроса с настроенным отправителем."""
+    return EmailAuthService(session, build_email_sender())
+
+
+def require_app_payments_enabled(user: User = Depends(get_current_user)) -> None:
+    """Пропускает запрос, только если оплата доступна этому пользователю приложения.
+
+    Как `require_payments_enabled`, но проверка идёт по почте (`app_payments_only_for`).
+
+    Args:
+        user: Текущий пользователь.
+
+    Raises:
+        HTTPException: 503, если оплата выключена или недоступна этому пользователю.
+    """
+    if not settings.app_payments_allowed_for(user.email):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Payments are disabled"
+        )
 
 
 def get_remnawave_client(request: Request) -> RemnawaveClient:

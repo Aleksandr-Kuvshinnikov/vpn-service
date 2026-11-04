@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.email import mask_email
 from app.core.exceptions import SubscriptionNotFound, TrialAlreadyUsed
 from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
@@ -73,8 +74,10 @@ class SubscriptionService:
     def _panel_description(user: User) -> str:
         """Собирает заметку для карточки пользователя в панели.
 
-        По ней поддержка находит человека в панели: «@nick | id 18», а без ника — «id 18».
+        По ней поддержка находит человека в панели: «@nick | id 18», для пользователя
+        приложения — «a***@gmail.com | id 18», а без ника и почты — «id 18».
         Здесь `id` — наш ID пользователя (тот же, что в username панели `user_{id}`).
+        Почта в панели маскируется: полный адрес поддержке не нужен, найти человека можно по id.
 
         Args:
             user: Пользователь, для которого строится заметка.
@@ -84,6 +87,8 @@ class SubscriptionService:
         """
         if user.telegram_username:
             return f"@{user.telegram_username} | id {user.id}"
+        if user.email and user.telegram_id is None:
+            return f"{mask_email(user.email)} | id {user.id}"
         return f"id {user.id}"
 
     async def start_trial(self, user: User) -> RemnawaveUser:

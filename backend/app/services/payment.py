@@ -4,8 +4,9 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.plans import PLANS, Plan
-from app.integrations.payments.base import PaymentEvent, PaymentProvider
+from app.core.config import settings
+from app.core.plans import PLANS, Channel, Plan, price_kopecks
+from app.integrations.payments.base import PaymentEvent, PaymentProvider, ReturnUrls
 from app.models import User
 from app.models.payment import PaymentStatus
 from app.repositories.payment import PaymentRepository
@@ -62,7 +63,7 @@ class PaymentService:
         self.subscriptions = subscriptions
         self.users = UserRepository(session)
 
-    async def create_payment(self, user: User, plan: Plan) -> str:
+    async def create_payment(self, user: User, plan: Plan, channel: Channel = Channel.BOT) -> str:
         """Создаёт платёж за тариф и возвращает ссылку на оплату.
 
         Вызывается internal-эндпоинтом, когда пользователь выбрал тариф в боте.
@@ -73,14 +74,25 @@ class PaymentService:
         Args:
             user: Кто платит.
             plan: Выбранный тариф.
+            channel: Канал оплаты: от него зависят цена и адреса возврата. Задаётся
+                эндпоинтом (бот или приложение), а не клиентом.
 
         Returns:
             Ссылка на страницу оплаты.
         """
         info = PLANS[plan]
-        payment = await self.payments.create(user.id, plan, info.price_kopecks, self.provider.name)
+        payment = await self.payments.create(
+            user.id, plan, price_kopecks(plan, channel), self.provider.name, channel
+        )
+        # Для приложения возвращаем на нейтральные страницы; бот и платёжки без адресов
+        # на платёж используют общие адреса из кабинета.
+        return_urls = (
+            ReturnUrls(success=settings.app_pay_success_url, fail=settings.app_pay_fail_url)
+            if channel == Channel.APP
+            else None
+        )
         created = await self.provider.create_payment(
-            payment=payment, description=f"Climb — {info.title}"
+            payment=payment, description=f"Climb — {info.title}", return_urls=return_urls
         )
         await self.payments.set_provider_payment_id(payment, created.provider_payment_id)
         await self.session.commit()

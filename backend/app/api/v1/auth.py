@@ -1,105 +1,90 @@
-"""Эндпоинты аутентификации: регистрация, вход, обновление токенов и выход."""
+"""Эндпоинты входа приложения: код на почту, проверка кода, обновление токенов, выход."""
 
-from fastapi import APIRouter, Cookie, Depends, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, status
 
-from app.api.deps import get_auth_service
+from app.api.deps import get_client_ip, get_email_auth_service, log_client_version
 from app.core.config import settings
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
-from app.services.auth import AuthService
+from app.schemas.auth import (
+    EmailCodeRequest,
+    EmailCodeVerify,
+    OkResponse,
+    RefreshRequest,
+    TokenResponse,
+)
+from app.services.auth import TokenPair
+from app.services.email_auth import EmailAuthService
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(log_client_version)])
 
 
-def set_refresh_cookie(response: Response, refresh_token: str) -> None:
-    """Кладёт refresh-токен в httpOnly-cookie.
-
-    Refresh-токен не отдаётся в теле ответа, чтобы он был недоступен JavaScript.
-    Cookie ограничена путём `/api/v1/auth` и поэтому не уходит на остальные
-    эндпоинты. Флаг `secure` берётся из настроек (выключен для локальной разработки).
+def to_response(tokens: TokenPair) -> TokenResponse:
+    """Превращает пару токенов в ответ API.
 
     Args:
-        response: Ответ, в который добавляется cookie.
-        refresh_token: Исходное (не хеш) значение refresh-токена.
+        tokens: Пара токенов от сервиса.
+
+    Returns:
+        Ответ с токенами и временем жизни access-токена в секундах.
     """
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        secure=settings.cookie_secure,
-        samesite="lax",
-        path="/api/v1/auth",
-        max_age=settings.refresh_token_ttl_days * 24 * 60 * 60,
+    return TokenResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=settings.access_token_ttl_minutes * 60,
     )
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED, response_model=TokenResponse)
-async def register(
-    data: RegisterRequest, response: Response, service: AuthService = Depends(get_auth_service)
-) -> TokenResponse:
-    """Регистрирует пользователя и сразу выдаёт ему токены.
+@router.post("/email/request-code", response_model=OkResponse)
+async def request_code(
+    data: EmailCodeRequest,
+    ip: str = Depends(get_client_ip),
+    service: EmailAuthService = Depends(get_email_auth_service),
+) -> OkResponse:
+    """Отправляет на почту шестизначный код входа.
 
-    Access-токен возвращается в теле, refresh-токен — в cookie.
-
-    Raises:
-        UserAlreadyExists: Email уже занят (обрабатывается как 409).
-    """
-    tokens = await service.register(email=data.email, password=data.password)
-    set_refresh_cookie(response, tokens.refresh_token)
-
-    return TokenResponse(access_token=tokens.access_token)
-
-
-@router.post("/login", status_code=status.HTTP_200_OK, response_model=TokenResponse)
-async def login(
-    data: LoginRequest,
-    response: Response,
-    service: AuthService = Depends(get_auth_service),
-) -> TokenResponse:
-    """Проверяет email и пароль и выдаёт новую пару токенов.
+    Ответ всегда один и тот же и не зависит от того, есть ли у адреса аккаунт.
+    Новый запрос заменяет прежний код.
 
     Raises:
-        InvalidCredentials: Неверный email/пароль или пользователь заблокирован
-            (обрабатывается как 401).
+        RateLimited: Не чаще 1 письма в минуту и 5 в час на адрес, 10 в час на IP (429).
+        EmailDeliveryUnavailable: Отправка писем не настроена или сбойнула (503).
     """
-    tokens = await service.login(email=data.email, password=data.password)
-    set_refresh_cookie(response, tokens.refresh_token)
+    await service.request_code(data.email, ip)
+    return OkResponse()
 
-    return TokenResponse(access_token=tokens.access_token)
+
+@router.post("/email/verify-code", response_model=TokenResponse)
+async def verify_code(
+    data: EmailCodeVerify,
+    ip: str = Depends(get_client_ip),
+    service: EmailAuthService = Depends(get_email_auth_service),
+) -> TokenResponse:
+    """Проверяет код и выдаёт токены; новая почта создаёт нового пользователя.
+
+    Raises:
+        InvalidCode: Код неверен, просрочен или исчерпал попытки (400, одно сообщение на всё).
+        RateLimited: Больше 50 проверок в час с одного IP (429).
+    """
+    return to_response(await service.verify_code(data.email, data.code, ip))
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(
-    response: Response,
-    refresh_token: str | None = Cookie(default=None),
-    service: AuthService = Depends(get_auth_service),
+    data: RefreshRequest, service: EmailAuthService = Depends(get_email_auth_service)
 ) -> TokenResponse:
-    """Обменивает refresh-токен из cookie на новую пару токенов.
-
-    Это ротация: использованный refresh-токен отзывается, в cookie ставится новый.
+    """Обменивает refresh-токен на новую пару; использованный токен отзывается.
 
     Raises:
-        InvalidToken: Cookie нет, токен неизвестен, отозван или просрочен.
+        InvalidToken: Токен неизвестен, отозван или просрочен (401).
     """
-    tokens = await service.refresh(refresh_token)
-
-    set_refresh_cookie(response, tokens.refresh_token)
-
-    return TokenResponse(access_token=tokens.access_token)
+    return to_response(await service.refresh(data.refresh_token))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
-    response: Response,
-    refresh_token: str | None = Cookie(default=None),
-    service: AuthService = Depends(get_auth_service),
+    data: RefreshRequest, service: EmailAuthService = Depends(get_email_auth_service)
 ) -> None:
-    """Отзывает refresh-токен и удаляет cookie.
+    """Отзывает refresh-токен. Идемпотентен: неизвестный токен не считается ошибкой.
 
-    Идемпотентен: отсутствие или неизвестность токена не считается ошибкой.
     Access-токен остаётся действительным до истечения своего срока.
     """
-    await service.logout(refresh_token)
-    response.delete_cookie(key="refresh_token", path="/api/v1/auth")
-
-    return None
+    await service.logout(data.refresh_token)

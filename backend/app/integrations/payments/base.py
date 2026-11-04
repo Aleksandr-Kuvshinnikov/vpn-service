@@ -26,10 +26,35 @@ class PaymentEvent:
     amount_kopecks: int | None = None
 
 
+@dataclass(frozen=True)
+class ReturnUrls:
+    """Куда платёжка возвращает пользователя после оплаты.
+
+    Attributes:
+        success: Адрес после успешной оплаты.
+        fail: Адрес после неудачной оплаты.
+    """
+
+    success: str
+    fail: str
+
+
 class PaymentProvider(Protocol):
     name: str
 
-    async def create_payment(self, payment: Payment, description: str) -> CreatedPayment: ...
+    async def create_payment(
+        self, payment: Payment, description: str, return_urls: ReturnUrls | None = None
+    ) -> CreatedPayment:
+        """Регистрирует платёж в платёжке.
+
+        Args:
+            payment: Наш платёж.
+            description: Описание для страницы оплаты.
+            return_urls: Адреса возврата для этого платежа или None — тогда действуют
+                общие адреса из кабинета платёжки. Платёжка, которая адреса на платёж не
+                принимает, их игнорирует.
+        """
+        ...
 
     async def parse_webhook(self, body: bytes, headers: dict[str, str]) -> PaymentEvent | None:
         """Проверяет вебхук и разбирает его в событие.

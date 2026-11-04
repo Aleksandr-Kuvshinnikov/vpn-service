@@ -10,7 +10,9 @@ class PaymentRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def create(self, user_id: int, plan: str, amount_kopecks: int, provider: str) -> Payment:
+    async def create(
+        self, user_id: int, plan: str, amount_kopecks: int, provider: str, channel: str = "bot"
+    ) -> Payment:
         """Создаёт платёж в статусе PENDING.
 
         Вызывается первым шагом PaymentService.create_payment — до обращения
@@ -22,13 +24,18 @@ class PaymentRepository:
             plan: Тариф ("1m", "3m", ...).
             amount_kopecks: Сумма к оплате в копейках, фиксируется на момент создания.
             provider: Имя платёжки ("fake", ...).
+            channel: Канал оплаты ("bot" или "app").
 
         Returns:
             Новый платёж с заполненным id и без provider_payment_id.
         """
 
         payment = Payment(
-            user_id=user_id, plan=plan, amount_kopecks=amount_kopecks, provider=provider
+            user_id=user_id,
+            plan=plan,
+            amount_kopecks=amount_kopecks,
+            provider=provider,
+            channel=channel,
         )
         self.session.add(payment)
         await self.session.flush()

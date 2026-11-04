@@ -1,45 +1,60 @@
-"""Pydantic-схемы запросов и ответов аутентификации."""
+"""Pydantic-схемы входа по почте и работы с токенами (API приложения)."""
 
-import datetime
-
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
-class RegisterRequest(BaseModel):
-    """Тело запроса регистрации.
+class EmailCodeRequest(BaseModel):
+    """Запрос кода входа.
 
     Attributes:
-        password: Пароль длиной 8–128 символов; верхняя граница защищает
-            от перегрузки хешера слишком длинными строками.
+        email: Адрес, на который отправить код.
     """
 
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    email: EmailStr = Field(max_length=254)
 
 
-class LoginRequest(BaseModel):
-    """Тело запроса входа.
+class EmailCodeVerify(BaseModel):
+    """Проверка кода входа.
 
-    Длина пароля не проверяется: ограничения регистрации не должны
-    раскрываться при входе.
+    Attributes:
+        email: Адрес, на который был отправлен код.
+        code: Шестизначный код из письма.
     """
 
-    email: EmailStr
-    password: str
+    email: EmailStr = Field(max_length=254)
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class OkResponse(BaseModel):
+    """Одинаковый ответ на запрос кода: не раскрывает, есть ли у адреса аккаунт."""
+
+    ok: bool = True
+
+
+class RefreshRequest(BaseModel):
+    """Тело запросов refresh и logout.
+
+    Attributes:
+        refresh_token: Refresh-токен, выданный при входе или прошлом обновлении.
+    """
+
+    refresh_token: str = Field(min_length=1, max_length=256)
 
 
 class TokenResponse(BaseModel):
-    """Ответ с access-токеном; refresh-токен передаётся отдельно, в cookie."""
+    """Пара токенов для приложения.
+
+    Приложение хранит refresh-токен само (Keychain / Keystore): cookie у нативного
+    клиента не используются.
+
+    Attributes:
+        access_token: Короткоживущий JWT для заголовка Authorization.
+        refresh_token: Непрозрачный refresh-токен; при обновлении заменяется новым.
+        token_type: Всегда «bearer».
+        expires_in: Через сколько секунд истекает access-токен.
+    """
 
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
-
-
-class UserRead(BaseModel):
-    """Публичное представление пользователя; чувствительные поля не включены."""
-
-    id: int
-    email: str
-    is_active: bool
-    created_at: datetime.datetime
-    model_config = ConfigDict(from_attributes=True)
+    expires_in: int

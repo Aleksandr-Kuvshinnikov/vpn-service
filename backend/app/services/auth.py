@@ -1,4 +1,4 @@
-"""Сервис аутентификации: регистрация, вход, ротация и отзыв refresh-токенов."""
+"""Сервис аутентификации: пользователи, выпуск, ротация и отзыв токенов."""
 
 from datetime import UTC, datetime, timedelta
 from enum import Enum
@@ -8,13 +8,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import InvalidCredentials, InvalidToken, UserAlreadyExists
+from app.core.exceptions import InvalidToken
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
-    hash_password,
     hash_refresh_token,
-    verify_password,
 )
 from app.models.user import User
 from app.repositories.refresh import RefreshTokenRepository
@@ -83,39 +81,6 @@ class AuthService:
         self.users_repo = UserRepository(session)
         self.refresh_tokens_repo = RefreshTokenRepository(session)
 
-    async def register(self, email: str, password: str) -> TokenPair:
-        """Регистрирует пользователя и сразу выдаёт ему токены.
-
-        Email нормализуется (нижний регистр, без пробелов). Предварительная
-        проверка даёт быстрый отказ, а обработка `IntegrityError` закрывает
-        гонку двух одновременных регистраций с одним email.
-
-        Args:
-            email: Email пользователя.
-            password: Пароль в открытом виде; сохраняется только его хеш.
-
-        Returns:
-            Пара токенов нового пользователя.
-
-        Raises:
-            UserAlreadyExists: Email уже занят.
-        """
-        fix_email = email.lower().strip()
-
-        if await self.users_repo.get_by_email(fix_email):
-            raise UserAlreadyExists()
-
-        try:
-            user_db = await self.users_repo.create(fix_email, password_hash=hash_password(password))
-
-        except IntegrityError:
-            await self.session.rollback()
-            raise UserAlreadyExists() from None
-
-        tokens = await self.issue_tokens(user_db)
-        await self.session.commit()
-        return tokens
-
     async def issue_tokens(self, user: User) -> TokenPair:
         """Выпускает access- и refresh-токены и сохраняет хеш refresh-токена.
 
@@ -137,39 +102,6 @@ class AuthService:
 
         return TokenPair(access_token=access, refresh_token=raw)
 
-    async def login(self, email: str, password: str) -> TokenPair:
-        """Проверяет учётные данные и выдаёт токены.
-
-        Для несуществующего email, неверного пароля и деактивированного
-        пользователя выбрасывается одно и то же исключение, чтобы не раскрывать,
-        зарегистрирован ли email.
-
-        Args:
-            email: Email пользователя.
-            password: Пароль в открытом виде.
-
-        Returns:
-            Пара токенов.
-
-        Raises:
-            InvalidCredentials: Неверный email или пароль, либо пользователь неактивен.
-        """
-        fix_email = email.lower().strip()
-
-        db_user = await self.users_repo.get_by_email(email=fix_email)
-
-        if (
-            db_user is None
-            or db_user.password_hash is None
-            or not verify_password(password=password, password_hash=db_user.password_hash)
-            or not db_user.is_active
-        ):
-            raise InvalidCredentials()
-
-        tokens = await self.issue_tokens(db_user)
-        await self.session.commit()
-        return tokens
-
     async def refresh(self, raw: str | None) -> TokenPair:
         """Меняет refresh-токен на новую пару (ротация).
 
@@ -177,7 +109,7 @@ class AuthService:
         повторно использовать его уже нельзя.
 
         Args:
-            raw: Refresh-токен из cookie; None, если cookie не пришла.
+            raw: Refresh-токен; None, если его не передали.
 
         Returns:
             Новая пара токенов.
@@ -216,7 +148,7 @@ class AuthService:
         просто ничего не делает, чтобы повторный выход не давал ошибку.
 
         Args:
-            raw: Refresh-токен из cookie; None, если cookie не пришла.
+            raw: Refresh-токен; None, если его не передали.
         """
         if raw is None:
             return
@@ -265,3 +197,26 @@ class AuthService:
         except IntegrityError:
             await self.session.rollback()
             return await self.users_repo.get_by_telegram_id(telegram_id)
+
+    async def get_or_create_by_email(self, email: str) -> User:
+        """Находит пользователя по почте или создаёт нового (вход приложения по коду).
+
+        Почта должна быть уже нормализована и подтверждена кодом. Если два первых входа
+        с одним адресом идут одновременно, второй получает IntegrityError и возвращает
+        уже созданную запись. Коммит делает вызывающий сервис.
+
+        Args:
+            email: Нормализованная подтверждённая почта.
+
+        Returns:
+            Найденный или созданный пользователь.
+        """
+        db_user = await self.users_repo.get_by_email(email)
+        if db_user is not None:
+            return db_user
+
+        try:
+            return await self.users_repo.create_from_email(email)
+        except IntegrityError:
+            await self.session.rollback()
+            return await self.users_repo.get_by_email(email)

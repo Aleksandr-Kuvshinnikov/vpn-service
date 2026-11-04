@@ -41,6 +41,7 @@ class Payment(Base):
             от PLANS, чтобы смена цен не меняла историю.
         status: Текущий статус, см. PaymentStatus.
         provider: Платёжка, через которую идёт оплата ("fake", "cloudpayments", ...).
+        channel: Канал оплаты ("bot" или "app"): от него зависит цена, см. `Channel`.
         provider_payment_id: ID платежа в платёжке. Пуст, пока платёжка не ответила;
             по нему находим платёж при вебхуке. Уникален в паре с provider.
         created_at: Когда создан.
@@ -58,6 +59,7 @@ class Payment(Base):
         server_default=PaymentStatus.PENDING.value,
     )
     provider: Mapped[str]
+    channel: Mapped[str] = mapped_column(default="bot", server_default="bot")
     provider_payment_id: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

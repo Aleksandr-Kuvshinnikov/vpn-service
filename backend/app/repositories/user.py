@@ -83,6 +83,23 @@ class UserRepository:
         await self.session.flush()
         return new_user
 
+    async def create_from_email(self, email: str) -> User:
+        """Создаёт пользователя приложения: только почта, без пароля и Telegram.
+
+        Args:
+            email: Нормализованная почта.
+
+        Returns:
+            Новый пользователь с заполненным id.
+
+        Raises:
+            IntegrityError: Почта уже занята (гонка двух первых входов).
+        """
+        new_user = User(email=email)
+        self.session.add(new_user)
+        await self.session.flush()
+        return new_user
+
     async def set_telegram_username(self, user: User, username: str | None) -> None:
         """Сохраняет новый ник пользователя в Telegram.
 

@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import httpx
 
-from app.integrations.payments.base import CreatedPayment, PaymentEvent
+from app.integrations.payments.base import CreatedPayment, PaymentEvent, ReturnUrls
 from app.integrations.payments.exceptions import InvalidWebhook, PaymentProviderError
 from app.models.payment import Payment, PaymentStatus
 
@@ -106,7 +106,9 @@ class RollyPayProvider:
         self._timeout = timeout
         self._transport = transport
 
-    async def create_payment(self, payment: Payment, description: str) -> CreatedPayment:
+    async def create_payment(
+        self, payment: Payment, description: str, return_urls: ReturnUrls | None = None
+    ) -> CreatedPayment:
         """Создаёт платёж в RollyPay и возвращает ссылку на оплату.
 
         Номер заказа (`order_id`) — наш ID платежа. На каждый запрос уходит новый
@@ -115,6 +117,8 @@ class RollyPayProvider:
         Args:
             payment: Наш платёж: сумма и ID берутся из него.
             description: Описание для страницы оплаты.
+            return_urls: Адреса возврата на этот платёж (`success_redirect_url` и
+                `fail_redirect_url`); None — действуют общие адреса из кабинета.
 
         Returns:
             ID платежа в RollyPay и ссылка `pay_url`.
@@ -129,6 +133,9 @@ class RollyPayProvider:
             "description": description,
             "test": self.test,
         }
+        if return_urls is not None:
+            body["success_redirect_url"] = return_urls.success
+            body["fail_redirect_url"] = return_urls.fail
         headers = {"X-API-Key": self._api_key, "X-Nonce": str(uuid4())}
 
         try:

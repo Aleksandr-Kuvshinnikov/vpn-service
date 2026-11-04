@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from app.integrations.payments.base import CreatedPayment, PaymentEvent
+from app.integrations.payments.base import CreatedPayment, PaymentEvent, ReturnUrls
 from app.integrations.payments.exceptions import InvalidWebhook
 from app.models.payment import Payment, PaymentStatus
 
@@ -20,12 +20,15 @@ class FakeProvider:
 
     name = "fake"
 
-    async def create_payment(self, payment: Payment, description: str) -> CreatedPayment:
+    async def create_payment(
+        self, payment: Payment, description: str, return_urls: ReturnUrls | None = None
+    ) -> CreatedPayment:
         """Регистрирует платёж «в платёжке»: придумывает ID и ссылку на оплату.
 
         Args:
             payment: Наш платёж (фейку он не нужен, интерфейс общий).
             description: Описание платежа для страницы оплаты (здесь не используется).
+            return_urls: Адреса возврата (фейк их не использует).
 
         Returns:
             Случайный ID платежа и ссылка на несуществующую страницу оплаты.

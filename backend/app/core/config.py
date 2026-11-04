@@ -21,7 +21,6 @@ class Settings(BaseSettings):
     Attributes:
         access_token_ttl_minutes: Время жизни access-токена в минутах.
         refresh_token_ttl_days: Время жизни refresh-токена в днях (и его cookie).
-        cookie_secure: Ставить ли cookie с флагом Secure; в разработке по HTTP выключен.
         remnawave_base_url: Базовый URL панели Remnawave.
         remnawave_api_token: Bearer-токен для API панели.
         remnawave_squad_uuid: UUID внутреннего сквада, в который попадают новые пользователи.
@@ -38,6 +37,23 @@ class Settings(BaseSettings):
         payments_only_for: Telegram ID через запятую, которым доступна оплата, пока она проверяется
             (например, в sandbox платёжки). Если список не пуст, остальным оплата недоступна, даже
             при `payments_enabled=true`. Пустой список — ограничения нет.
+        app_payments_only_for: Почты через запятую, которым доступна оплата в приложении, пока
+            она проверяется. Как `payments_only_for`, но для канала app: если список не пуст,
+            остальным оплата недоступна, даже при `payments_enabled=true`.
+        app_pay_success_url: Куда платёжка возвращает после успешной оплаты в приложении.
+        app_pay_fail_url: Куда платёжка возвращает после неудачной оплаты в приложении.
+        email_code_secret: Отдельный секретный ключ для HMAC кодов входа. Если пусто, ключ
+            берётся из `jwt_secret`; на сервере задаётся отдельный.
+        app_env: «dev» или «prod». ConsoleEmailSender (код в лог) работает только в dev.
+        email_sender: Как отправлять письма с кодами: «console» (dev) или «smtp». Пусто —
+            отправка не настроена, вход по почте отвечает 503.
+        smtp_host: SMTP-сервер для писем.
+        smtp_port: Порт SMTP-сервера.
+        smtp_user: Логин SMTP; пусто — без авторизации.
+        smtp_password: Пароль SMTP.
+        smtp_from: Адрес отправителя писем.
+        smtp_security: «starttls» (порт 587) или «ssl» (порт 465).
+        smtp_timeout: Таймаут SMTP, секунды.
         telegram_api_url: Адрес Telegram Bot API. Меняется, если api.telegram.org недоступен
             с сервера и запросы идут через свой прокси.
         rollypay_api_key: Ключ API кассы RollyPay (заголовок X-API-Key).
@@ -58,7 +74,6 @@ class Settings(BaseSettings):
     jwt_algorithm: str
     access_token_ttl_minutes: int
     refresh_token_ttl_days: int
-    cookie_secure: bool = False
     remnawave_base_url: str
     remnawave_api_token: str
     remnawave_squad_uuid: str
@@ -70,6 +85,19 @@ class Settings(BaseSettings):
     device_limit: int = 3
     payments_enabled: bool = False
     payments_only_for: str = ""
+    app_payments_only_for: str = ""
+    app_pay_success_url: str = "https://makefuture.space/paid"
+    app_pay_fail_url: str = "https://makefuture.space/paid-fail"
+    email_code_secret: str = ""
+    app_env: str = "prod"
+    email_sender: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_security: str = "starttls"
+    smtp_timeout: float = 10.0
     telegram_api_url: str = "https://api.telegram.org"
     rollypay_api_key: str = ""
     rollypay_signing_secret: str = ""
@@ -96,6 +124,48 @@ class Settings(BaseSettings):
             if item.strip() and not item.strip().lstrip("-").isdigit():
                 raise ValueError("PAYMENTS_ONLY_FOR must be comma-separated Telegram IDs")
         return value
+
+    @field_validator("app_payments_only_for")
+    @classmethod
+    def check_app_payments_only_for(cls, value: str) -> str:
+        """Проверяет список почт при старте: каждый элемент должен содержать «@».
+
+        Args:
+            value: Строка вида "a@example.com, b@example.com" или пустая.
+
+        Returns:
+            Исходная строка, если все элементы похожи на адреса.
+
+        Raises:
+            ValueError: В списке есть элемент без «@».
+        """
+        for item in value.split(","):
+            if item.strip() and "@" not in item:
+                raise ValueError("APP_PAYMENTS_ONLY_FOR must be comma-separated e-mail addresses")
+        return value
+
+    @property
+    def app_payments_only_for_emails(self) -> frozenset[str]:
+        """Почты из `app_payments_only_for` в нижнем регистре; пусто — без ограничения."""
+        items = (i.strip().lower() for i in self.app_payments_only_for.split(","))
+        return frozenset(i for i in items if i)
+
+    def app_payments_allowed_for(self, email: str | None) -> bool:
+        """Можно ли пользователю приложения создавать платежи.
+
+        Оплата должна быть включена (`payments_enabled`), а если задан список
+        `app_payments_only_for`, почта пользователя обязана в нём быть.
+
+        Args:
+            email: Нормализованная почта пользователя или None (аноним).
+
+        Returns:
+            True, если оплата для него доступна.
+        """
+        if not self.payments_enabled:
+            return False
+        only_for = self.app_payments_only_for_emails
+        return not only_for or (email is not None and email.lower() in only_for)
 
     @property
     def payments_only_for_ids(self) -> frozenset[int]:

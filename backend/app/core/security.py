@@ -1,26 +1,14 @@
-"""Криптографические примитивы: пароли, JWT access-токены и refresh-токены."""
+"""Криптографические примитивы: JWT access-токены, refresh-токены и коды входа по почте."""
 
 import hashlib
+import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from pwdlib import PasswordHash
 
 from app.core.config import settings
 from app.core.exceptions import InvalidToken
-
-password_hasher = PasswordHash.recommended()
-
-
-def hash_password(password: str) -> str:
-    """Возвращает хеш пароля с солью (алгоритм — рекомендованный pwdlib)."""
-    return password_hasher.hash(password)
-
-
-def verify_password(password: str, password_hash: str) -> bool:
-    """Проверяет пароль по сохранённому хешу."""
-    return password_hasher.verify(password, password_hash)
 
 
 def create_access_token(user_id: int) -> str:
@@ -81,3 +69,33 @@ def hash_refresh_token(token: str) -> str:
     Быстрый SHA-256 достаточен, так как токен случайный и длинный, а не пароль.
     """
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def generate_email_code() -> str:
+    """Генерирует 6-значный код входа (с ведущими нулями) криптостойким генератором."""
+    return f"{secrets.randbelow(10**6):06d}"
+
+
+def hash_email_code(email: str, code: str) -> str:
+    """Возвращает HMAC-SHA256 кода входа для хранения в БД.
+
+    Кодов всего 10⁶, поэтому простой хеш подбирается мгновенно. HMAC с серверным ключом
+    (`email_code_secret`, а если он не задан — производным от `jwt_secret`)
+    делает утёкшую таблицу бесполезной без этого ключа.
+    Адрес входит в данные, чтобы один и тот же код у разных адресов давал разные хеши.
+
+    Args:
+        email: Нормализованный адрес.
+        code: Код из письма.
+
+    Returns:
+        Hex-строка хеша (64 символа).
+    """
+    secret = settings.email_code_secret or settings.jwt_secret
+    key = hashlib.sha256(f"email-code:{secret}".encode()).digest()
+    return hmac.new(key, f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def codes_equal(expected_hash: str, actual_hash: str) -> bool:
+    """Сравнивает два хеша кода за постоянное время."""
+    return hmac.compare_digest(expected_hash.encode(), actual_hash.encode())

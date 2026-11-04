@@ -6,36 +6,17 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
-    InvalidCredentials,
+    EmailDeliveryUnavailable,
+    InvalidCode,
     InvalidToken,
+    RateLimited,
     SubscriptionNotFound,
     TrialAlreadyUsed,
-    UserAlreadyExists,
 )
 from app.integrations.payments.exceptions import InvalidWebhook, PaymentProviderError
 from app.integrations.remnawave.exceptions import RemnawaveError
 
 logger = logging.getLogger(__name__)
-
-
-async def user_already_exists_handler(request: Request, exc: UserAlreadyExists) -> JSONResponse:
-    """Возвращает 409: пользователь с таким email уже зарегистрирован."""
-    return JSONResponse(
-        status_code=status.HTTP_409_CONFLICT,
-        content={"detail": "User already exists"},
-    )
-
-
-async def invalid_credentials_handler(request: Request, exc: InvalidCredentials) -> JSONResponse:
-    """Возвращает 401 при неверной паре email/пароль.
-
-    Сообщение одинаково для «нет такого email», «неверный пароль» и
-    «пользователь заблокирован», чтобы не раскрывать, зарегистрирован ли email.
-    """
-    return JSONResponse(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        content={"detail": "Invalid password or email"},
-    )
 
 
 async def invalid_token_handler(request: Request, exc: InvalidToken) -> JSONResponse:
@@ -48,6 +29,35 @@ async def invalid_token_handler(request: Request, exc: InvalidToken) -> JSONResp
         status_code=status.HTTP_401_UNAUTHORIZED,
         content={"detail": "Invalid or expired token"},
         headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+async def invalid_code(request: Request, exc: InvalidCode) -> JSONResponse:
+    """Возвращает 400: код неверен, просрочен или исчерпал попытки.
+
+    Одно сообщение на все причины, чтобы по ответу нельзя было узнать, запрашивали ли код.
+    """
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST, content={"detail": "Invalid or expired code"}
+    )
+
+
+async def rate_limited(request: Request, exc: RateLimited) -> JSONResponse:
+    """Возвращает 429 с заголовком `Retry-After`: слишком частые запросы кода или проверки."""
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content={"detail": "Too many requests", "retry_after": exc.retry_after},
+        headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
+async def email_delivery_unavailable(
+    request: Request, exc: EmailDeliveryUnavailable
+) -> JSONResponse:
+    """Возвращает 503: письмо с кодом отправить сейчас нельзя."""
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "E-mail delivery unavailable"},
     )
 
 
@@ -111,8 +121,9 @@ def register_exceptions_handlers(app: FastAPI) -> None:
     Args:
         app: Экземпляр FastAPI, в который добавляются обработчики.
     """
-    app.add_exception_handler(UserAlreadyExists, user_already_exists_handler)
-    app.add_exception_handler(InvalidCredentials, invalid_credentials_handler)
+    app.add_exception_handler(InvalidCode, invalid_code)
+    app.add_exception_handler(RateLimited, rate_limited)
+    app.add_exception_handler(EmailDeliveryUnavailable, email_delivery_unavailable)
     app.add_exception_handler(InvalidToken, invalid_token_handler)
     app.add_exception_handler(TrialAlreadyUsed, trial_already_used)
     app.add_exception_handler(SubscriptionNotFound, subscription_not_found)

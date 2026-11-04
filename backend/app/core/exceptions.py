@@ -5,14 +5,6 @@ class AppError(Exception):
     """Базовое исключение приложения."""
 
 
-class UserAlreadyExists(AppError):
-    """Пользователь с таким email уже существует."""
-
-
-class InvalidCredentials(AppError):
-    """Неверная пара email/пароль или пользователь деактивирован."""
-
-
 class InvalidToken(AppError):
     """Токен отсутствует, невалиден, просрочен или отозван."""
 
@@ -23,3 +15,31 @@ class TrialAlreadyUsed(AppError):
 
 class SubscriptionNotFound(AppError):
     """У пользователя нет подписки (он ещё не создан в Remnawave)."""
+
+
+class InvalidCode(AppError):
+    """Код входа неверен, просрочен, исчерпал попытки или не запрашивался.
+
+    Причины не различаются, чтобы по ответу нельзя было узнать, есть ли на адрес код.
+    """
+
+
+class RateLimited(AppError):
+    """Превышен лимит запросов кода или попыток его проверить.
+
+    Attributes:
+        retry_after: Через сколько секунд можно повторить.
+    """
+
+    def __init__(self, retry_after: int) -> None:
+        """Запоминает время ожидания.
+
+        Args:
+            retry_after: Через сколько секунд можно повторить.
+        """
+        super().__init__(f"Rate limited, retry after {retry_after}s")
+        self.retry_after = retry_after
+
+
+class EmailDeliveryUnavailable(AppError):
+    """Отправка писем не настроена или почтовый сервер не принял письмо."""

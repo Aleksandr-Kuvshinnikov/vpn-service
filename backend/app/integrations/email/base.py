@@ -4,7 +4,10 @@ from typing import Protocol
 
 
 class EmailSender(Protocol):
-    """Отправитель писем; конкретный способ (SMTP, консоль) выбирает `build_email_sender`."""
+    """Отправитель писем.
+
+    Способ (SMTP, Unisender Go, консоль) выбирает `build_email_sender`.
+    """
 
     async def send(self, to: str, subject: str, text: str) -> None:
         """Отправляет текстовое письмо.

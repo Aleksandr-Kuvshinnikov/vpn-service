@@ -108,8 +108,13 @@ Refresh-токен приложение хранит в защищённом х�
 |---|---|
 | `APP_ENV` | `prod` (по умолчанию) или `dev`. `console` разрешён только в `dev` |
 | `EMAIL_CODE_SECRET` | отдельный секрет для HMAC кодов входа (если пусто — производный от `JWT_SECRET`) |
-| `EMAIL_SENDER` | `smtp`; `console` — код в лог (только dev); пусто — вход отвечает `503` |
-| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | параметры SMTP |
+| `EMAIL_SENDER` | `unisender` (HTTPS API Unisender Go), `smtp`; `console` — код в лог (только dev); пусто — вход отвечает `503` |
+| `UNISENDER_API_KEY` | ключ API Unisender Go (секрет, заголовок `X-API-KEY`) |
+| `UNISENDER_FROM_EMAIL` | адрес отправителя; домен должен быть подтверждён в Unisender Go (SPF, DKIM) |
+| `UNISENDER_FROM_NAME` | имя отправителя, по умолчанию `Climb` |
+| `UNISENDER_BASE_URL` | по умолчанию `https://goapi.unisender.ru`; для другого датацентра `https://go1.unisender.ru` или `https://go2.unisender.ru` |
+| `UNISENDER_TIMEOUT` | секунды, по умолчанию 10 |
+| `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | параметры SMTP (с ru-sub исходящий SMTP закрыт, не использовать) |
 | `SMTP_SECURITY` | `starttls` (587) или `ssl` (465) |
 | `SMTP_TIMEOUT` | секунды, по умолчанию 10 |
 | `PAYMENTS_ENABLED` | общий выключатель оплаты (бот и приложение) |

@@ -15,6 +15,7 @@ from app.db.session import get_session
 from app.integrations.email.base import EmailSender
 from app.integrations.email.console import ConsoleEmailSender
 from app.integrations.email.smtp import SmtpEmailSender
+from app.integrations.email.unisender import UnisenderGoEmailSender
 from app.integrations.payments.base import PaymentProvider
 from app.integrations.payments.fake import FakeProvider
 from app.integrations.payments.rollypay import RollyPayProvider
@@ -136,6 +137,16 @@ def build_email_sender() -> EmailSender | None:
     """
     if settings.email_sender == "console" and settings.app_env == "dev":
         return ConsoleEmailSender()
+    if settings.email_sender == "unisender":
+        if not settings.unisender_api_key or not settings.unisender_from_email:
+            return None
+        return UnisenderGoEmailSender(
+            api_key=settings.unisender_api_key,
+            from_email=settings.unisender_from_email,
+            from_name=settings.unisender_from_name,
+            base_url=settings.unisender_base_url,
+            timeout=settings.unisender_timeout,
+        )
     if settings.email_sender == "smtp":
         if not settings.smtp_host or not settings.smtp_from:
             return None

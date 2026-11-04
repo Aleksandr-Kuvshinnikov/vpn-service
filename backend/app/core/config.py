@@ -45,8 +45,8 @@ class Settings(BaseSettings):
         email_code_secret: Отдельный секретный ключ для HMAC кодов входа. Если пусто, ключ
             берётся из `jwt_secret`; на сервере задаётся отдельный.
         app_env: «dev» или «prod». ConsoleEmailSender (код в лог) работает только в dev.
-        email_sender: Как отправлять письма с кодами: «console» (dev) или «smtp». Пусто —
-            отправка не настроена, вход по почте отвечает 503.
+        email_sender: Как отправлять письма с кодами: «console» (dev), «smtp» или «unisender»
+            (HTTPS API Unisender Go). Пусто — отправка не настроена, вход по почте отвечает 503.
         smtp_host: SMTP-сервер для писем.
         smtp_port: Порт SMTP-сервера.
         smtp_user: Логин SMTP; пусто — без авторизации.
@@ -54,6 +54,11 @@ class Settings(BaseSettings):
         smtp_from: Адрес отправителя писем.
         smtp_security: «starttls» (порт 587) или «ssl» (порт 465).
         smtp_timeout: Таймаут SMTP, секунды.
+        unisender_api_key: Ключ API Unisender Go (секрет).
+        unisender_from_email: Адрес отправителя, подтверждённый в Unisender Go.
+        unisender_from_name: Имя отправителя.
+        unisender_base_url: Адрес API Unisender Go (по умолчанию goapi.unisender.ru).
+        unisender_timeout: Таймаут запроса к Unisender Go, секунды.
         telegram_api_url: Адрес Telegram Bot API. Меняется, если api.telegram.org недоступен
             с сервера и запросы идут через свой прокси.
         rollypay_api_key: Ключ API кассы RollyPay (заголовок X-API-Key).
@@ -98,6 +103,11 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_security: str = "starttls"
     smtp_timeout: float = 10.0
+    unisender_api_key: str = ""
+    unisender_from_email: str = ""
+    unisender_from_name: str = "Climb"
+    unisender_base_url: str = "https://goapi.unisender.ru"
+    unisender_timeout: float = 10.0
     telegram_api_url: str = "https://api.telegram.org"
     rollypay_api_key: str = ""
     rollypay_signing_secret: str = ""

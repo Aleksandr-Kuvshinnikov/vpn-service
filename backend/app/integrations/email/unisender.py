@@ -29,7 +29,7 @@ class UnisenderGoEmailSender:
         from_email: str,
         from_name: str = "Climb",
         base_url: str = DEFAULT_BASE_URL,
-        timeout: float = 10.0,
+        timeout: float = 6.0,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         """Сохраняет настройки.

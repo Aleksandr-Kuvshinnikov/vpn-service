@@ -19,6 +19,7 @@
 Почта нормализуется: пробелы по краям убираются, регистр не важен.
 
 На адрес уходит письмо с кодом из 6 цифр, действует 10 минут. Новый запрос гасит предыдущий код.
+Отправка письма ограничена 7 секундами; не успели или отправщик отказал — `503` (код при этом не сохраняется).
 
 ### `POST /auth/email/verify-code`
 
@@ -113,10 +114,10 @@ Refresh-токен приложение хранит в защищённом х�
 | `UNISENDER_FROM_EMAIL` | адрес отправителя; домен должен быть подтверждён в Unisender Go (SPF, DKIM) |
 | `UNISENDER_FROM_NAME` | имя отправителя, по умолчанию `Climb` |
 | `UNISENDER_BASE_URL` | по умолчанию `https://goapi.unisender.ru`; для другого датацентра `https://go1.unisender.ru` или `https://go2.unisender.ru` |
-| `UNISENDER_TIMEOUT` | секунды, по умолчанию 10 |
+| `UNISENDER_TIMEOUT` | секунды, по умолчанию 6 |
 | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | параметры SMTP (с ru-sub исходящий SMTP закрыт, не использовать) |
 | `SMTP_SECURITY` | `starttls` (587) или `ssl` (465) |
-| `SMTP_TIMEOUT` | секунды, по умолчанию 10 |
+| `SMTP_TIMEOUT` | секунды, по умолчанию 6 |
 | `PAYMENTS_ENABLED` | общий выключатель оплаты (бот и приложение) |
 | `APP_PAYMENTS_ONLY_FOR` | почты через запятую, которым доступна оплата в приложении; пусто — всем |
 | `APP_PAY_SUCCESS_URL`, `APP_PAY_FAIL_URL` | адреса возврата (по умолчанию `/paid`, `/paid-fail`) |

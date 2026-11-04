@@ -23,7 +23,7 @@ class SmtpEmailSender:
         password: str,
         sender: str,
         security: str = "starttls",
-        timeout: float = 10.0,
+        timeout: float = 6.0,
     ) -> None:
         """Сохраняет настройки подключения.
 

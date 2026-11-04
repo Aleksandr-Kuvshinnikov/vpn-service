@@ -102,12 +102,12 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_security: str = "starttls"
-    smtp_timeout: float = 10.0
+    smtp_timeout: float = 6.0
     unisender_api_key: str = ""
     unisender_from_email: str = ""
     unisender_from_name: str = "Climb"
     unisender_base_url: str = "https://goapi.unisender.ru"
-    unisender_timeout: float = 10.0
+    unisender_timeout: float = 6.0
     telegram_api_url: str = "https://api.telegram.org"
     rollypay_api_key: str = ""
     rollypay_signing_secret: str = ""

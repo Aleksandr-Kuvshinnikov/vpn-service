@@ -179,6 +179,26 @@ async def test_failed_send_rolls_back_and_keeps_limit_free():
     session.commit.assert_not_awaited()
 
 
+async def test_slow_send_times_out_as_unavailable(monkeypatch):
+    import asyncio
+
+    from app.services import email_auth
+
+    async def slow(*args):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(email_auth, "SEND_DEADLINE", 0.05)
+    sender = AsyncMock()
+    sender.send.side_effect = slow
+    service, _, _, _, session = make_service(sender)
+
+    with pytest.raises(EmailDeliveryUnavailable):
+        await service.request_code(EMAIL, IP)
+
+    session.rollback.assert_awaited_once()
+    session.commit.assert_not_awaited()
+
+
 async def test_second_request_within_a_minute_is_limited():
     service, codes, _, _, _ = make_service()
     await service.request_code(EMAIL, IP)

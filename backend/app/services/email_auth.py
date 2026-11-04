@@ -1,5 +1,6 @@
 """Вход по почте без пароля: код на адрес, лимиты, проверка кода и выдача токенов."""
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
@@ -23,6 +24,9 @@ REQUEST_PER_EMAIL_MINUTE = (1, timedelta(minutes=1))
 REQUEST_PER_EMAIL_HOUR = (5, timedelta(hours=1))
 REQUEST_PER_IP_HOUR = (10, timedelta(hours=1))
 VERIFY_PER_IP_HOUR = (50, timedelta(hours=1))
+
+# Письмо не должно задерживать ответ приложению дольше этого срока, секунды.
+SEND_DEADLINE = 7.0
 
 # События и коды старше этого срока удаляются при очередном запросе кода.
 RETENTION = timedelta(days=1)
@@ -136,7 +140,14 @@ class EmailAuthService:
         await self.codes.add_event("request", fix_email, ip)
 
         try:
-            await self.sender.send(fix_email, LETTER_SUBJECT, LETTER_TEXT.format(code=code))
+            await asyncio.wait_for(
+                self.sender.send(fix_email, LETTER_SUBJECT, LETTER_TEXT.format(code=code)),
+                timeout=SEND_DEADLINE,
+            )
+        except TimeoutError:
+            await self.session.rollback()
+            logger.error("Login code e-mail was not sent: timed out after %ss", SEND_DEADLINE)
+            raise EmailDeliveryUnavailable() from None
         except EmailError as e:
             await self.session.rollback()
             logger.error("Login code e-mail was not sent: %s", e)

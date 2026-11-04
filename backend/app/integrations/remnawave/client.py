@@ -12,7 +12,7 @@ from app.integrations.remnawave.exceptions import (
     RemnawaveNotFound,
     RemnawaveUnavailable,
 )
-from app.integrations.remnawave.schemas import RemnawaveUser
+from app.integrations.remnawave.schemas import RemnawaveDevice, RemnawaveUser
 
 
 def create_remnawave_http(settings: Settings) -> httpx.AsyncClient:
@@ -251,6 +251,37 @@ class RemnawaveClient:
         """
         data = await self._request("GET", f"/api/hwid/devices/{user_id}")
         return int(data["total"])
+
+    async def get_devices(self, user_id: int) -> list[RemnawaveDevice]:
+        """Возвращает устройства (HWID), зарегистрированные у пользователя.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+
+        Returns:
+            Список устройств; пустой, если ни одно не регистрировалось.
+
+        Raises:
+            RemnawaveNotFound: Пользователь не найден в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        data = await self._request("GET", f"/api/hwid/devices/{user_id}")
+        return [RemnawaveDevice.model_validate(d) for d in data.get("devices") or []]
+
+    async def delete_device(self, user_id: int, hwid: str) -> None:
+        """Удаляет одно устройство пользователя, освобождая место в лимите.
+
+        Args:
+            user_id: ID пользователя в Remnawave.
+            hwid: HWID удаляемого устройства.
+
+        Raises:
+            RemnawaveNotFound: Пользователь или устройство не найдены в панели.
+            RemnawaveUnavailable: Панель недоступна.
+        """
+        await self._request(
+            "POST", "/api/hwid/devices/delete", json={"userId": user_id, "hwid": hwid}
+        )
 
     async def delete_all_devices(self, user_id: int) -> None:
         """Удаляет все зарегистрированные устройства пользователя.

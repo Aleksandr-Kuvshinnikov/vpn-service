@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
+    DeviceNotFound,
     EmailDeliveryUnavailable,
     InvalidCode,
     InvalidToken,
@@ -76,6 +77,13 @@ async def subscription_not_found(request: Request, exc: SubscriptionNotFound) ->
     )
 
 
+async def device_not_found(request: Request, exc: DeviceNotFound) -> JSONResponse:
+    """Возвращает 404: устройства нет среди устройств пользователя."""
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND, content={"detail": "Device not found"}
+    )
+
+
 async def remnawave_error(request: Request, exc: RemnawaveError) -> JSONResponse:
     """Возвращает 503 на любую ошибку панели Remnawave.
 
@@ -127,6 +135,7 @@ def register_exceptions_handlers(app: FastAPI) -> None:
     app.add_exception_handler(InvalidToken, invalid_token_handler)
     app.add_exception_handler(TrialAlreadyUsed, trial_already_used)
     app.add_exception_handler(SubscriptionNotFound, subscription_not_found)
+    app.add_exception_handler(DeviceNotFound, device_not_found)
     app.add_exception_handler(RemnawaveError, remnawave_error)
     app.add_exception_handler(InvalidWebhook, invalid_webhook)
     app.add_exception_handler(PaymentProviderError, payment_provider_error)

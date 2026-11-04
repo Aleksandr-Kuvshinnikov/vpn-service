@@ -64,6 +64,12 @@ Refresh-токен приложение хранит в защищённом х�
   `devices_used`, `device_limit`, `plan_title`.
 - `POST /me/trial` → `201` с подпиской, как у `/me/subscription`. Повторно — `409`.
 - `POST /me/devices/reset` → `204`. Сбрасывает зарегистрированные устройства.
+- `GET /me/devices` → список устройств: `[{"id", "model", "os", "created_at"}]`. `id` — HWID,
+  `model`, `os`, `created_at` могут быть `null`, если клиент или панель их не передали.
+  Без подписки — пустой список.
+- `DELETE /me/devices/{id}` → `204`. Удаляет одно устройство через Remnawave
+  (`POST /api/hwid/devices/delete`). Устройство должно принадлежать пользователю, иначе `404`
+  (`{"detail": "Device not found"}`); чужой HWID удалить нельзя.
 
 ## Тарифы и оплата
 

@@ -45,6 +45,22 @@ class AppSubscriptionRead(BaseModel):
     plan_title: str | None = None
 
 
+class DeviceRead(BaseModel):
+    """Устройство пользователя для списка «Мои устройства».
+
+    Attributes:
+        id: HWID; по нему устройство удаляется (`DELETE /me/devices/{id}`).
+        model: Модель устройства; None, если клиент её не передал.
+        os: Платформа и версия ОС одной строкой; None, если не переданы.
+        created_at: Когда устройство подключилось впервые; None, если панель не сообщила.
+    """
+
+    id: str
+    model: str | None = None
+    os: str | None = None
+    created_at: datetime | None = None
+
+
 class AppPlanRead(BaseModel):
     """Тариф с ценой приложения.
 

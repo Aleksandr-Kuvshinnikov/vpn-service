@@ -12,7 +12,7 @@ from app.api.deps import (
 from app.core.exceptions import SubscriptionNotFound
 from app.core.plans import Channel
 from app.models.user import User
-from app.schemas.app import AppPaymentCreated, AppSubscriptionRead, MeRead
+from app.schemas.app import AppPaymentCreated, AppSubscriptionRead, DeviceRead, MeRead
 from app.schemas.payment import PaymentCreate
 from app.services.payment import PaymentService
 from app.services.subscription import SubscriptionInfo, SubscriptionService
@@ -79,6 +79,44 @@ async def start_trial(
     """
     rw_user = await service.start_trial(user)
     return to_subscription(await service.describe(user, rw_user))
+
+
+@router.get("/devices", response_model=list[DeviceRead])
+async def list_devices(
+    user: User = Depends(get_current_user),
+    service: SubscriptionService = Depends(get_subscription_service),
+) -> list[DeviceRead]:
+    """Возвращает устройства пользователя: модель, ОС, дату подключения.
+
+    Без подписки отвечает пустым списком.
+
+    Raises:
+        RemnawaveError: Панель недоступна (503).
+    """
+    return [
+        DeviceRead(
+            id=d.hwid,
+            model=d.device_model,
+            os=" ".join(p for p in (d.platform, d.os_version) if p) or None,
+            created_at=d.created_at,
+        )
+        for d in await service.list_devices(user)
+    ]
+
+
+@router.delete("/devices/{hwid}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_device(
+    hwid: str,
+    user: User = Depends(get_current_user),
+    service: SubscriptionService = Depends(get_subscription_service),
+) -> None:
+    """Удаляет одно устройство пользователя; чужие HWID не принимаются.
+
+    Raises:
+        DeviceNotFound: У пользователя нет такого устройства (404).
+        RemnawaveError: Панель недоступна (503).
+    """
+    await service.delete_device(user, hwid)
 
 
 @router.post("/devices/reset", status_code=status.HTTP_204_NO_CONTENT)

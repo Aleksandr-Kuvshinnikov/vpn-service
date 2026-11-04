@@ -17,6 +17,10 @@ class SubscriptionNotFound(AppError):
     """У пользователя нет подписки (он ещё не создан в Remnawave)."""
 
 
+class DeviceNotFound(AppError):
+    """Устройства с таким HWID нет среди устройств пользователя."""
+
+
 class InvalidCode(AppError):
     """Код входа неверен, просрочен, исчерпал попытки или не запрашивался.
 

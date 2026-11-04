@@ -36,3 +36,24 @@ class RemnawaveUser(BaseModel):
     hwid_device_limit: int | None = None
     telegram_id: int | None = None
     description: str | None = None
+
+
+class RemnawaveDevice(BaseModel):
+    """Устройство (HWID), зарегистрированное в панели у пользователя.
+
+    Поля, кроме `hwid`, панель присылает не всегда (зависит от клиента), поэтому они необязательны.
+
+    Attributes:
+        hwid: Идентификатор устройства.
+        platform: Платформа клиента (например, windows, android, ios).
+        os_version: Версия ОС.
+        device_model: Модель устройства.
+        created_at: Когда устройство впервые запросило подписку.
+    """
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    hwid: str
+    platform: str | None = None
+    os_version: str | None = None
+    device_model: str | None = None
+    created_at: datetime | None = None

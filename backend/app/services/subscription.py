@@ -9,11 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.email import mask_email
-from app.core.exceptions import SubscriptionNotFound, TrialAlreadyUsed
+from app.core.exceptions import DeviceNotFound, SubscriptionNotFound, TrialAlreadyUsed
 from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.remnawave.exceptions import RemnawaveConflict, RemnawaveError
-from app.integrations.remnawave.schemas import RemnawaveUser
+from app.integrations.remnawave.schemas import RemnawaveDevice, RemnawaveUser
 from app.models import User
 from app.repositories.payment import PaymentRepository
 from app.repositories.user import UserRepository
@@ -270,6 +270,43 @@ class SubscriptionService:
             raise SubscriptionNotFound()
 
         await self.remnawave.delete_all_devices(user.remnawave_id)
+
+    async def list_devices(self, user: User) -> list[RemnawaveDevice]:
+        """Возвращает устройства пользователя.
+
+        Args:
+            user: Пользователь, чьи устройства нужны.
+
+        Returns:
+            Список устройств из панели; пустой, если подписки ещё не было.
+
+        Raises:
+            RemnawaveError: Ошибка при обращении к панели.
+        """
+        if user.remnawave_id is None:
+            return []
+
+        return await self.remnawave.get_devices(user.remnawave_id)
+
+    async def delete_device(self, user: User, hwid: str) -> None:
+        """Удаляет одно устройство пользователя.
+
+        Сначала проверяет, что HWID действительно принадлежит этому пользователю: чужие
+        устройства по подобранному HWID удалить нельзя.
+
+        Args:
+            user: Владелец устройства.
+            hwid: HWID удаляемого устройства.
+
+        Raises:
+            DeviceNotFound: У пользователя нет такого устройства.
+            RemnawaveError: Ошибка при обращении к панели.
+        """
+        devices = await self.list_devices(user)
+        if user.remnawave_id is None or all(d.hwid != hwid for d in devices):
+            raise DeviceNotFound()
+
+        await self.remnawave.delete_device(user.remnawave_id, hwid)
 
     async def get_subscription_info(self, user: User) -> SubscriptionInfo:
         """Возвращает подписку пользователя со всеми данными для показа клиенту.

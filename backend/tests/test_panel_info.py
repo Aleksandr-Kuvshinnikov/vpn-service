@@ -132,7 +132,7 @@ async def test_existing_panel_user_is_updated_before_extension():
 
     await service.grant_access(user, 30)
 
-    rw.update_info.assert_awaited_once_with(42, 555, "@alice | id 7")
+    rw.update_info.assert_awaited_once_with(42, 555, "@alice | id 7", tag="BOT")
     assert order == ["update_info", "extend"]
 
 
@@ -144,7 +144,7 @@ async def test_expired_panel_user_is_updated_too():
 
     await service.grant_access(user, 30)
 
-    rw.update_info.assert_awaited_once_with(42, 555, "id 7")
+    rw.update_info.assert_awaited_once_with(42, 555, "id 7", tag="BOT")
     rw.update_expire_at.assert_awaited_once()
 
 

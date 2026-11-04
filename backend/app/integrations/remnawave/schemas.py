@@ -1,9 +1,27 @@
 """Pydantic-схемы ответов API Remnawave."""
 
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
+
+
+class PanelTag(StrEnum):
+    """Метка пользователя в панели: через какой канал он пришёл.
+
+    Поле `tag` в Remnawave — необязательная строка. Жёсткий формат (по памяти о контракте панели:
+    заглавные латинские буквы, цифры и подчёркивание, до 16 символов) в открытой документации
+    не расписан и не проверялся на живой панели, поэтому значения выбраны так, чтобы проходить
+    даже самую строгую такую проверку.
+
+    Attributes:
+        BOT: Пришёл через Telegram-бота.
+        APP: Пришёл через приложение.
+    """
+
+    BOT = "BOT"
+    APP = "APP"
 
 
 class RemnawaveUser(BaseModel):
@@ -24,6 +42,7 @@ class RemnawaveUser(BaseModel):
         hwid_device_limit: Личный лимит устройств; None, если задан только общий лимит панели.
         telegram_id: Telegram ID, записанный в карточке пользователя; None, если не задан.
         description: Заметка в карточке пользователя; None, если не задана.
+        tag: Метка пользователя (`PanelTag` или своя, поставленная вручную); None, если не задана.
     """
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
@@ -36,6 +55,7 @@ class RemnawaveUser(BaseModel):
     hwid_device_limit: int | None = None
     telegram_id: int | None = None
     description: str | None = None
+    tag: str | None = None
 
 
 class RemnawaveDevice(BaseModel):

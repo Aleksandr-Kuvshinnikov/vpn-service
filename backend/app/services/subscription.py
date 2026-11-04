@@ -13,7 +13,7 @@ from app.core.exceptions import DeviceNotFound, SubscriptionNotFound, TrialAlrea
 from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.remnawave.exceptions import RemnawaveConflict, RemnawaveError
-from app.integrations.remnawave.schemas import RemnawaveDevice, RemnawaveUser
+from app.integrations.remnawave.schemas import PanelTag, RemnawaveDevice, RemnawaveUser
 from app.models import User
 from app.repositories.payment import PaymentRepository
 from app.repositories.user import UserRepository
@@ -91,6 +91,21 @@ class SubscriptionService:
             return f"{mask_email(user.email)} | id {user.id}"
         return f"id {user.id}"
 
+    @staticmethod
+    def panel_tag(user: User) -> PanelTag:
+        """Определяет метку канала для карточки пользователя в панели.
+
+        Есть Telegram ID — человек пришёл через бота (`BOT`), иначе он зарегистрирован
+        в приложении по почте (`APP`). Тот же признак использует `_panel_description`.
+
+        Args:
+            user: Пользователь, для которого выбирается метка.
+
+        Returns:
+            `PanelTag.BOT` или `PanelTag.APP`.
+        """
+        return PanelTag.BOT if user.telegram_id is not None else PanelTag.APP
+
     async def start_trial(self, user: User) -> RemnawaveUser:
         """Активирует пробный период пользователя.
 
@@ -163,6 +178,7 @@ class SubscriptionService:
                     device_limit=self.settings.device_limit,
                     telegram_id=user.telegram_id,
                     description=self._panel_description(user),
+                    tag=self.panel_tag(user),
                 )
 
             except RemnawaveConflict:
@@ -177,8 +193,10 @@ class SubscriptionService:
         # Сведения о человеке в карточке — удобство для поддержки, а не условие продления:
         # если панель на этот запрос не ответила, срок всё равно нужно продлить.
         try:
+            # Метку ставим, только если её нет: заданную вручную в панели не перезаписываем.
+            tag = self.panel_tag(user) if rw_user.tag is None else None
             await self.remnawave.update_info(
-                rw_user.id, user.telegram_id, self._panel_description(user)
+                rw_user.id, user.telegram_id, self._panel_description(user), tag=tag
             )
         except RemnawaveError as e:
             logger.warning("Panel info update for user %s failed: %r", user.id, e)

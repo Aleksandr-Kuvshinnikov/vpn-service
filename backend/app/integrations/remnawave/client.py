@@ -157,6 +157,7 @@ class RemnawaveClient:
         device_limit: int | None = None,
         telegram_id: int | None = None,
         description: str | None = None,
+        tag: str | None = None,
     ) -> RemnawaveUser:
         """Создаёт пользователя в панели с заданным сроком подписки.
 
@@ -175,6 +176,7 @@ class RemnawaveClient:
                 Если не указан, поле не отправляется.
             description: Заметка в карточке пользователя (у нас — ник и наш ID).
                 Если не указана, поле не отправляется.
+            tag: Метка канала (`PanelTag`: BOT или APP). Если не указана, поле не отправляется.
 
         Returns:
             Созданный пользователь.
@@ -196,15 +198,21 @@ class RemnawaveClient:
             body["telegramId"] = telegram_id
         if description is not None:
             body["description"] = description
+        if tag is not None:
+            body["tag"] = tag
 
         new_user = await self._request("POST", "/api/users", json=body)
 
         return RemnawaveUser.model_validate(new_user)
 
     async def update_info(
-        self, user_id: int, telegram_id: int | None, description: str | None
+        self,
+        user_id: int,
+        telegram_id: int | None,
+        description: str | None,
+        tag: str | None = None,
     ) -> RemnawaveUser:
-        """Обновляет в панели Telegram ID и заметку пользователя.
+        """Обновляет в панели Telegram ID, заметку и метку пользователя.
 
         Нужна, чтобы у пользователей, созданных до появления привязки, в карточке
         тоже были Telegram ID и ник. Поле, для которого передан None, не отправляется
@@ -214,6 +222,7 @@ class RemnawaveClient:
             user_id: ID пользователя в Remnawave.
             telegram_id: Telegram ID или None, если менять не нужно.
             description: Заметка в карточке или None, если менять не нужно.
+            tag: Метка канала или None, если менять не нужно.
 
         Returns:
             Обновлённый пользователь из панели.
@@ -227,6 +236,8 @@ class RemnawaveClient:
             body["telegramId"] = telegram_id
         if description is not None:
             body["description"] = description
+        if tag is not None:
+            body["tag"] = tag
 
         data = await self._request("PATCH", "/api/users", json=body)
 

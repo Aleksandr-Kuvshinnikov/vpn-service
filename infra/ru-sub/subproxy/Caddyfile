@@ -30,6 +30,17 @@ climbvpn.makefuture.space {
 		reverse_proxy 127.0.0.1:8000
 	}
 
+	# Публичный API приложения: вход по почте, профиль, подписка, тарифы, оплата.
+	# Закрыто остальное: /api/v1/internal, документация (docs, redoc, openapi.json) и вебхук fake.
+	# Тела запросов маленькие (JSON), поэтому лимит 10 КБ.
+	@app path /api/v1/auth/email/request-code /api/v1/auth/email/verify-code /api/v1/auth/refresh /api/v1/auth/logout /api/v1/plans /api/v1/me /api/v1/me/*
+	handle @app {
+		request_body {
+			max_size 10KB
+		}
+		reverse_proxy 127.0.0.1:8000
+	}
+
 	handle {
 		respond 404
 	}
@@ -61,6 +72,23 @@ makefuture.space {
 	@apps path /apps /apps/
 	handle @apps {
 		rewrite * /apps.html
+		root * /srv/site
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	# Страницы возврата после оплаты в приложении: /paid и /paid-fail (файлы paid.html, paid-fail.html).
+	@paid path /paid /paid/
+	handle @paid {
+		rewrite * /paid.html
+		root * /srv/site
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
+	@paidfail path /paid-fail /paid-fail/
+	handle @paidfail {
+		rewrite * /paid-fail.html
 		root * /srv/site
 		header X-Content-Type-Options nosniff
 		file_server

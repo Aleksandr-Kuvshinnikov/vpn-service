@@ -1,0 +1,15 @@
+# Прокси к Telegram Bot API для бота на ru-sub (порт 8445, ufw только с 94.228.166.215).
+# Сертификат steal.makefuture.space берётся из общего хранилища Caddy панели (том caddy_caddy-ssl-data).
+{
+	admin off
+	auto_https disable_redirects
+}
+
+https://steal.makefuture.space:8445 {
+	log {
+		output discard
+	}
+	reverse_proxy https://api.telegram.org {
+		header_up Host api.telegram.org
+	}
+}

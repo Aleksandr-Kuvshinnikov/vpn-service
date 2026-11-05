@@ -1,0 +1,13 @@
+services:
+  tg-proxy:
+    image: caddy:2.9
+    container_name: tg-proxy
+    restart: always
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_caddy-ssl-data:/data
+
+volumes:
+  caddy_caddy-ssl-data:
+    external: true

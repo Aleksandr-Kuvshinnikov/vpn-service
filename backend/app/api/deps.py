@@ -18,6 +18,7 @@ from app.integrations.email.smtp import SmtpEmailSender
 from app.integrations.email.unisender import UnisenderGoEmailSender
 from app.integrations.payments.base import PaymentProvider
 from app.integrations.payments.fake import FakeProvider
+from app.integrations.payments.freekassa import FreeKassaProvider
 from app.integrations.payments.rollypay import RollyPayProvider
 from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.telegram.client import TelegramClient
@@ -244,7 +245,7 @@ def build_provider(name: str) -> PaymentProvider | None:
     (None: вебхук отвечает 404, создание платежа падает с RuntimeError).
 
     Args:
-        name: Имя платёжки, например "fake" или "rollypay".
+        name: Имя платёжки: "fake", "rollypay" или "freekassa".
 
     Returns:
         Платёжка или None, если такого имени нет или она не настроена.
@@ -259,6 +260,22 @@ def build_provider(name: str) -> PaymentProvider | None:
             signing_secret=settings.rollypay_signing_secret,
             base_url=settings.rollypay_base_url,
             test=settings.rollypay_test,
+        )
+    if name == "freekassa":
+        if not (
+            settings.freekassa_merchant_id
+            and settings.freekassa_secret1
+            and settings.freekassa_secret2
+        ):
+            return None
+        return FreeKassaProvider(
+            merchant_id=settings.freekassa_merchant_id,
+            secret1=settings.freekassa_secret1,
+            secret2=settings.freekassa_secret2,
+            pay_url=settings.freekassa_pay_url,
+            allowed_ips=tuple(
+                ip.strip() for ip in settings.freekassa_allowed_ips.split(",") if ip.strip()
+            ),
         )
     return None
 

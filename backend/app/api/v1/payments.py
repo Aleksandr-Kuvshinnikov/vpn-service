@@ -3,9 +3,16 @@
 import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi.responses import PlainTextResponse, Response
 
-from app.api.deps import get_telegram_client, get_webhook_payment_service, get_webhook_provider
+from app.api.deps import (
+    get_client_ip,
+    get_telegram_client,
+    get_webhook_payment_service,
+    get_webhook_provider,
+)
 from app.integrations.payments.base import PaymentProvider
+from app.integrations.payments.freekassa import CLIENT_IP_HEADER
 from app.integrations.telegram.client import TelegramClient
 from app.services.payment import PaidPayment, PaymentService
 
@@ -51,14 +58,14 @@ async def notify_payment_received(telegram: TelegramClient, paid: PaidPayment) -
         logger.warning("Payment notification to %s failed: %s", paid.telegram_id, e)
 
 
-@router.post("/webhook/{provider}")
+@router.post("/webhook/{provider}", response_model=None)
 async def payment_webhook(
     request: Request,
     background: BackgroundTasks,
     provider: PaymentProvider = Depends(get_webhook_provider),
     service: PaymentService = Depends(get_webhook_payment_service),
     telegram: TelegramClient = Depends(get_telegram_client),
-) -> dict[str, bool]:
+) -> Response | dict[str, bool]:
     """Принимает вебхук платёжки о смене статуса платежа.
 
     Платёжка определяется по имени в адресе (`/webhook/{provider}`), а не по настройке
@@ -76,15 +83,27 @@ async def payment_webhook(
     Если платёж только что оплачен, уведомление в Telegram уходит фоновой задачей
     после ответа, чтобы медленный Telegram не задерживал ответ платёжке.
 
+    IP клиента (после Caddy и uvicorn `--proxy-headers`) передаётся платёжке в служебном заголовке
+    `x-client-ip`: платёжки с проверкой адресов отправителя (FreeKassa) сверяют его со списком.
+    Присланный клиентом заголовок с таким именем затирается.
+
     Returns:
-        {"ok": true}.
+        {"ok": true} или, если платёжка требует свой текст (`ack_body`, у FreeKassa `YES`),
+        этот текст как text/plain.
     """
     body = await request.body()
-    event = await provider.parse_webhook(body, dict(request.headers))
+    headers = dict(request.headers)
+    headers[CLIENT_IP_HEADER] = get_client_ip(request)
+    event = await provider.parse_webhook(body, headers)
+    ack_body = getattr(provider, "ack_body", None)
+
+    def ack() -> Response | dict[str, bool]:
+        return PlainTextResponse(ack_body) if ack_body else {"ok": True}
+
     if event is None:
-        return {"ok": True}
+        return ack()
 
     paid = await service.handle_event(event)
     if paid is not None:
         background.add_task(notify_payment_received, telegram, paid)
-    return {"ok": True}
+    return ack()

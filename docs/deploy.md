@@ -5,7 +5,7 @@
 
 ```
 Интернет ──443──► Caddy (контейнер subproxy, network_mode: host)
-                    ├─ sub.makefuture.space      /api/sub/*  ──► польская нода :8444 ──► панель
+                    ├─ sub.makefuture.space      /api/sub/*  ──► панель https://m5g.makefuture.space (DE) напрямую
                     ├─ climbvpn.makefuture.space             ──► 127.0.0.1:8000 (backend)
                     └─ makefuture.space (и www)              ──► статика /opt/subproxy/site (визитка)
                                                                     │  внутренняя сеть compose
@@ -13,8 +13,13 @@
                                                                     └──► db (Postgres, порт наружу не открыт)
 
 backend ──► https://m5g.makefuture.space (панель Remnawave, напрямую)
-backend, bot ──► Telegram через прокси на польской ноде (steal.makefuture.space:8445)
+backend, bot ──► tg-gw (nginx stream, имя steal.makefuture.space в сети compose)
+                   ──► DE :8445 (основной) / PL :8445 (запасной) ──► api.telegram.org
 ```
+
+Подписки идут напрямую в панель, а не через польскую ноду: так они не зависят от PL (5.11.2026 PL
+был недоступен, и подписка отвечала 502). Прежний маршрут через PL `:8444` оставлен в `Caddyfile`
+закомментированной строкой как запасной.
 
 Почему Telegram через прокси: с ru-sub `api.telegram.org` доступен нестабильно (часть адресов
 Telegram блокируется, 5 из 5 запросов по умолчанию уходили в таймаут). С польской ноды он отвечает за 60–90 мс.
@@ -71,21 +76,74 @@ Let's Encrypt не выпустит сертификат. Снаружи отк�
 `/api/v1/payments/webhook/*` (кроме `/api/v1/payments/webhook/fake`), всё остальное отвечает 404.
 Когда появится сайт, нужные пути открываются отдельно в блоке `@open`.
 
-## Прокси к Telegram на польской ноде
+## Шлюз к Telegram (tg-gw)
 
-Блок `https://steal.makefuture.space:8445` в `/opt/selfsteal/Caddyfile` (полный файл:
-`infra/poland-node/selfsteal/Caddyfile`) и правило ufw:
+Контейнер `tg-gw` (`nginx:alpine`, конфиг `infra/ru-sub/tg-gw/nginx.conf`) стоит в сети `vpn_default` и имеет
+сетевой псевдоним `steal.makefuture.space`. Поэтому `TELEGRAM_API_URL=https://steal.makefuture.space:8445`
+в `bot.env` и `backend.env` не меняется, а бот и backend попадают на шлюз, а не на публичный адрес.
+Шлюз только перекладывает TCP (nginx `stream`): TLS идёт насквозь до Caddy на ноде, токен бота шлюз не видит.
 
-```bash
-ufw allow from 94.228.166.215 to any port 8445 proto tcp
-```
+- upstream: `217.60.183.29:8445` (DE, основной; `max_fails=2 fail_timeout=30s`), `217.60.33.160:8445` (PL, `backup`).
+- На обеих нодах блок `https://steal.makefuture.space:8445` проксирует на `api.telegram.org`, журнал доступа
+  выключен, порт открыт в ufw только для `94.228.166.215`. Сертификат нужен на обеих нодах (см. ниже про steal).
+- Проверка изнутри: `docker exec vpn-bot python -c "import urllib.request as u; u.urlopen('https://steal.makefuture.space:8445/bot0:x/getMe')"`
+  должна вернуть HTTP 401 (Telegram ответил, токен неверный).
+- Проверка переключения: на 120 секунд заблокировать DE:8445 правилом в `DOCKER-USER`
+  (`iptables -I DOCKER-USER 1 -d 217.60.183.29 -p tcp --dport 8445 -j REJECT --reject-with tcp-reset`)
+  с автоснятием; запросы идут на PL.
 
-Токен бота идёт в пути запроса (`/bot<токен>/метод`), поэтому:
-- порт открыт только для ru-sub, снаружи работает только TLS;
-- журнал доступа этого блока выключен (`log { output discard }`);
-- в глобальных настройках из **всех** записей журнала вырезаются `request>uri` и `request>headers`:
-  сообщения об ошибках Caddy печатают запрос целиком. Проверено локально: без фильтра токен
-  попадал в журнал ошибки, с фильтром — нет.
+Токен бота идёт в пути запроса (`/bot<токен>/метод`), поэтому: порт открыт только для ru-sub, журнал доступа
+выключен (`log { output discard }`), а в глобальных настройках Caddy из всех записей журнала вырезаются
+`request>uri` и `request>headers` (сообщения об ошибках Caddy печатают запрос целиком).
+
+## Relay на ru-sub (nginx stream)
+
+Контейнер `relay` (`nginx:alpine`, `network_mode: host`, `/opt/relay/nginx.conf`, копия в `infra/ru-sub/relay/`)
+перекладывает TCP, ничего не расшифровывая. Порты открыты в ufw для всех (кроме 2087):
+
+| Порт на ru-sub | Куда | Что |
+|---|---|---|
+| 8443 | PL `217.60.33.160:443` | Reality tcp, Польша |
+| 8447 | PL `:8447` | XHTTP + Reality, Польша |
+| 2053 | DE `217.60.183.29:8448` | Reality tcp + Vision, Германия |
+| 2083 | DE `:8449` | XHTTP + Reality, Германия |
+| 2087 | PL `:2087` | LTE-вход, только с `84.201.146.86` (VM в Yandex Cloud) |
+
+Каждый upstream записан дважды (`max_fails=0`): так nginx повторяет подключение при обрыве. Изменение
+применяется без разрыва текущих сессий: `docker exec relay nginx -t && docker exec relay nginx -s reload`.
+
+## LTE-вход через Yandex Cloud
+
+Для мобильного интернета (белые списки) есть хост «🇵🇱 LTE Польша»: клиент подключается к VM в Yandex Cloud
+(`84.201.146.86:443`, nginx stream), VM пересылает на ru-sub `:2087`, ru-sub на PL `:2087` (inbound
+`LTE-XHTTP-REALITY`, XHTTP + Reality). Хост виден только участникам внутреннего сквада «Тестеры».
+
+- Цепочка идёт через ru-sub, потому что трафик PL ↔ сеть Yandex Cloud не проходит (пакеты PL до VM теряются
+  на пути; 5.11.2026 так и не выяснили, на чьей стороне).
+- ufw на ru-sub: порт 2087 только для `84.201.146.86`. ufw на PL: 2087 для `94.228.166.215` (ru-sub) и
+  для `84.201.146.86` (прямой путь, не работает, оставлен).
+- Конфиг VM: `/etc/nginx/nginx.conf`, upstream `94.228.166.215:2087`; бэкап прежнего `.bak-20261105-lte`.
+- Новый inbound нужно включить на PL-ноде в «Active inbounds», иначе порт 2087 не слушается.
+- Проверка без телефона: `ssh -N -L 18443:84.201.146.86:443 ru-sub`, затем клиент Xray с адресом `127.0.0.1:18443`.
+
+## Заглушка steal на DE и независимость Германии от PL
+
+Reality маскируется под `steal.makefuture.space` и обращается к сайту `dest` при каждом рукопожатии. Раньше
+у инбаундов `de-profile` `dest` указывал на PL (`217.60.33.160:443`), и при недоступности PL переставала
+работать и Германия. Теперь:
+
+- A-запись `steal.makefuture.space` ведёт на DE (`217.60.183.29`);
+- в обоих инбаундах `de-profile` (`DE_VLESS_REALITY`, `DE_XHTTP_REALITY`) `dest` = `127.0.0.1:443`,
+  `serverNames` = `steal.makefuture.space`;
+- на DE в `/opt/remnawave/caddy/Caddyfile` есть блок `steal.makefuture.space` (`infra/de-node/caddy-steal.block`)
+  со страницей-заглушкой (`infra/stub/index.html`); сертификат выдаёт Let's Encrypt по HTTP-01 на порту 80;
+- на DE отдельный контейнер `tg-proxy` (`infra/de-node/tg-proxy/`) обслуживает порт 8445 для Telegram.
+
+Проверено 5.11.2026: при блокировке на DE исходящих `tcp:443` к PL на 120 секунд подключения через
+ru-sub `:2053` и `:2083` продолжали работать, счётчик правила остался нулевым.
+
+PL больше не может продлить свой сертификат `steal` по HTTP-01 (A-запись указывает на DE); он действует до
+7.01.2027. Планируется синхронизация сертификата с DE на ноды (план в обсуждении).
 
 ## Память
 

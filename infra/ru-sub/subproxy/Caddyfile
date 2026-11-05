@@ -8,8 +8,10 @@
 sub.makefuture.space {
 	@sub path /api/sub/*
 	handle @sub {
-		reverse_proxy https://steal.makefuture.space:8444 {
-			header_up Host steal.makefuture.space
+		# Прямо на панель (в обход PL: 5 ноября 2026 PL был недоступен). Прежний путь через PL:
+		# reverse_proxy https://steal.makefuture.space:8444 { header_up Host steal.makefuture.space }
+		reverse_proxy https://m5g.makefuture.space {
+			header_up Host m5g.makefuture.space
 		}
 	}
 	handle {

@@ -45,7 +45,7 @@ async def test_sends_expected_request():
     assert message["from_email"] == "no-reply@climb.test"
     assert message["from_name"] == "Climb"
     assert message["body"] == {"plaintext": "Код: 123456"}
-    assert message["skip_unsubscribe"] == 1
+    assert "skip_unsubscribe" not in message
 
 
 async def test_key_is_not_in_the_body():

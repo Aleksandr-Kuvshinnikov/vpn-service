@@ -59,8 +59,9 @@ class UnisenderGoEmailSender:
     def _payload(self, to: str, subject: str, text: str) -> dict:
         """Собирает тело запроса.
 
-        Ссылок в письме с кодом нет, поэтому отслеживание не включаем; отписку не добавляем:
-        это служебное письмо по запросу самого пользователя.
+        Ссылок в письме с кодом нет, поэтому отслеживание не включаем. Флаг skip_unsubscribe
+        аккаунту Unisender Go не разрешён (ошибка 1588, нужен allow_skip_unsubscribe), поэтому
+        его не передаём: сервис сам добавит служебную ссылку отписки.
         """
         return {
             "message": {
@@ -69,7 +70,6 @@ class UnisenderGoEmailSender:
                 "from_email": self._from_email,
                 "from_name": self._from_name,
                 "body": {"plaintext": text},
-                "skip_unsubscribe": 1,
             }
         }
 

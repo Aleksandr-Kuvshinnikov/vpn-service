@@ -352,3 +352,36 @@ def test_payment_rejects_unknown_plan(client, monkeypatch):
     override(deps.get_payment_service, AsyncMock())
 
     assert client.post("/api/v1/me/payments", json={"plan": "99m"}).status_code == 422
+
+
+# --- версия приложения ---
+
+
+def test_app_version_from_release_file(client, tmp_path, monkeypatch):
+    release = tmp_path / "app_release.json"
+    release.write_text(
+        '{"latest": "0.2.0", "min_supported": "0.1.0", "url": "https://x/download"}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("app.api.v1.app_version.settings.app_release_file", str(release))
+    resp = client.get("/api/v1/app/version")
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "latest": "0.2.0",
+        "min_supported": "0.1.0",
+        "url": "https://x/download",
+        "notes": "",
+        "installer_url": None,
+        "sha256": None,
+        "size": None,
+    }
+
+
+def test_app_version_503_when_file_missing_or_broken(client, tmp_path, monkeypatch):
+    missing = tmp_path / "nope.json"
+    monkeypatch.setattr("app.api.v1.app_version.settings.app_release_file", str(missing))
+    assert client.get("/api/v1/app/version").status_code == 503
+    broken = tmp_path / "app_release.json"
+    broken.write_text('{"latest": "1"}', encoding="utf-8")
+    monkeypatch.setattr("app.api.v1.app_version.settings.app_release_file", str(broken))
+    assert client.get("/api/v1/app/version").status_code == 503

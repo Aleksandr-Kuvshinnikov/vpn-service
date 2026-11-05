@@ -95,6 +95,7 @@ class Settings(BaseSettings):
     app_pay_fail_url: str = "https://makefuture.space/paid-fail"
     email_code_secret: str = ""
     app_env: str = "prod"
+    app_release_file: str = "/etc/vpn-release/app_release.json"
     email_sender: str = ""
     smtp_host: str = ""
     smtp_port: int = 587

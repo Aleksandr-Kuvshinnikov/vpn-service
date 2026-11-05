@@ -98,3 +98,25 @@ class AppPaymentCreated(BaseModel):
     """
 
     pay_url: str
+
+
+class AppVersionRead(BaseModel):
+    """Сведения о последней версии приложения (из файла релиза).
+
+    Attributes:
+        latest: Последняя выпущенная версия, например `0.1.0`.
+        min_supported: Версии ниже этой считаются устаревшими (клиент может настоять на обновлении).
+        url: Страница, откуда скачать новую версию.
+        notes: Что нового (необязательно).
+        installer_url: Прямая ссылка на установщик (для обновления внутри приложения).
+        sha256: Контрольная сумма установщика.
+        size: Размер установщика в байтах.
+    """
+
+    latest: str
+    min_supported: str
+    url: str
+    notes: str = ""
+    installer_url: str | None = None
+    sha256: str | None = None
+    size: int | None = None

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
         docs_privacy_url: Ссылка на политику конфиденциальности. Необязательно, как и оферта.
         telegram_api_url: Адрес Telegram Bot API. Необязательно: по умолчанию официальный;
             меняется, если api.telegram.org недоступен с сервера и запросы идут через свой прокси.
+        healthcheck_url: Адрес для пинга «я жив» раз в минуту (heartbeat-монитор, например
+            UptimeRobot). Пусто — бот ничего не пингует.
     """
 
     bot_token: str
@@ -32,6 +34,7 @@ class Settings(BaseSettings):
     docs_offer_url: str | None = None
     docs_privacy_url: str | None = None
     telegram_api_url: str = "https://api.telegram.org"
+    healthcheck_url: str = ""
     model_config = SettingsConfigDict(env_file=BOT_ENV)
 
 

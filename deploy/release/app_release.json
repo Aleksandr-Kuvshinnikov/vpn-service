@@ -1,9 +1,9 @@
 {
-  "latest": "0.1.0",
+  "latest": "0.1.1",
   "min_supported": "0.1.0",
   "url": "https://makefuture.space/download",
   "notes": "",
-  "installer_url": "https://makefuture.space/files/Climb-Setup-0.1.0.exe",
-  "sha256": "8c3800dad66d66bebc352976f10611817be464916785ec86caef76d6b65799e1",
-  "size": 24555303
+  "installer_url": "https://makefuture.space/files/Climb-Setup-0.1.1.exe",
+  "sha256": "9541bd0f5571df6b351da6e5c09f605b49ecc4366fca0f66fb40e539cadd0bf7",
+  "size": 24554759
 }

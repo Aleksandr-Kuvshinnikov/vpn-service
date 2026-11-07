@@ -156,6 +156,55 @@ PL не может сам продлить сертификат `steal` по HTT
   должна показывать срок, совпадающий с DE.
 - Ввод в действие 7.11.2026: блоки 8444/8445 переведены на общий сертификат (до 3.02.2027), cron поставлен.
 
+## Почта: отправители писем
+
+Код входа в приложение отправляет `EMAIL_SENDER` (`backend.env`): `console` (только dev), `smtp`, `unisender`
+(HTTPS API Unisender Go) или `postbox` (HTTPS API Yandex Cloud Postbox). Сейчас на проде — `unisender`.
+
+**Postbox** (`app/integrations/email/postbox.py`, `POST https://postbox.cloud.yandex.net/v2/email/outbound-emails`,
+подпись AWS Signature V4, регион `ru-central1`, сервис `ses`, письмо без HTML и без отслеживания):
+
+| Переменная | Значение |
+|---|---|
+| `EMAIL_SENDER` | `postbox` |
+| `POSTBOX_ACCESS_KEY_ID` | идентификатор статического ключа сервисного аккаунта (роль `postbox.sender`) |
+| `POSTBOX_SECRET_ACCESS_KEY` | секретная часть ключа (секрет) |
+| `POSTBOX_FROM_EMAIL` | `no-reply@makefuture.space` (по умолчанию), адрес должен быть создан и подтверждён в Postbox |
+| `POSTBOX_FROM_NAME`, `POSTBOX_ENDPOINT`, `POSTBOX_TIMEOUT` | `Climb`, `https://postbox.cloud.yandex.net`, `6` |
+
+Переключение: записать ключи в `backend.env`, поставить `EMAIL_SENDER=postbox`, пересоздать backend
+(`docker compose up -d --force-recreate backend`), отправить код на свой адрес. Откат — вернуть `unisender`.
+
+**DNS для makefuture.space.** DKIM Postbox (простая настройка) — две CNAME-записи
+`egt0vph8n3alige2rdfg-1._domainkey` и `-2._domainkey` на `*.dkim.pstbx.ru` (проверено 7.11.2026: обе в DNS; статус
+«Success» виден в консоли Postbox). Их нельзя удалять: нужны для ротации ключей. SPF: у домена должна быть
+**одна** TXT-запись `v=spf1`; по документации Postbox в неё добавляется `include:spf.postbox.yandexcloud.net`.
+Итоговое значение вместе с Unisender:
+
+```
+v=spf1 include:spf.unisender.ru include:spf.postbox.yandexcloud.net ~all
+```
+
+Раньше было `v=spf1 include:spf.unisender.ru ~all`. SPF для Postbox «рекомендуется», обязателен DKIM.
+
+## Релизы приложения
+
+Файл установщика лежит в `/opt/subproxy/site/files/Climb-Setup-<версия>.exe` (Caddy отдаёт только имена этого
+вида), страница `/download` — `download.html` (версия, размер, SHA-256). Версию для приложения отдаёт
+`GET /api/v1/app/version` из `deploy/release/app_release.json` (`latest`, `min_supported`, `installer_url`,
+`sha256`, `size`); файл читается на каждый запрос, перезапуск не нужен. Порядок выпуска: собрать
+`tool\build_installer.ps1` в climb-app, `scp` файл на ru-sub, сверить `sha256sum`, обновить `download.html` и
+`app_release.json`, `git pull` в `/opt/vpn`, скопировать `download.html` в `/opt/subproxy/site/`. Старые версии
+на сервере остаются. Текущая: **0.1.1** (минимальная поддерживаемая 0.1.0, принудительного блока нет).
+
+## Состояние прода на 7.11.2026
+
+- Оплата: `PAYMENT_PROVIDER=freekassa`, `PAYMENTS_ENABLED=true`, в боте оплата открыта всем
+  (`PAYMENTS_ONLY_FOR` пусто); в приложении только для `APP_PAYMENTS_ONLY_FOR` (вход по почте ещё не открыт).
+- Сертификат `steal` с DE синхронизируется на PL ежедневно (cron DE `17 4 * * *`).
+- Почта: `EMAIL_SENDER=unisender`; код отправителя Postbox выложен, ключей нет.
+- `.bak-nolegal` в `site/` остаются до одобрения сайта FreeKassa.
+
 ## Память
 
 Фактическое потребление на ru-sub: бот ~220 МБ (aiogram тяжелее, чем казалось; лимит контейнера 256 МБ),

@@ -142,8 +142,19 @@ Reality маскируется под `steal.makefuture.space` и обращае
 Проверено 5.11.2026: при блокировке на DE исходящих `tcp:443` к PL на 120 секунд подключения через
 ru-sub `:2053` и `:2083` продолжали работать, счётчик правила остался нулевым.
 
-PL больше не может продлить свой сертификат `steal` по HTTP-01 (A-запись указывает на DE); он действует до
-7.01.2027. Планируется синхронизация сертификата с DE на ноды (план в обсуждении).
+PL не может сам продлить сертификат `steal` по HTTP-01 (A-запись указывает на DE), поэтому сертификат
+синхронизируется с DE:
+- DE (Caddy выпускает и продлевает сертификат) раз в сутки запускает `/opt/steal-sync/sync.sh`
+  (cron `17 4 * * *`, журнал `/var/log/steal-sync.log`): по ключу `id_sync` кладёт `steal.crt` и `steal.key`
+  на ноды из `/opt/steal-sync/nodes.txt` (сейчас одна: PL), на PL их принимает `/opt/selfsteal/recv-cert.sh`.
+- На PL в `/opt/selfsteal/Caddyfile` блоки `:9443`, `:8444` и `:8445` используют
+  `tls /certs/steal.crt /certs/steal.key` (каталог `/opt/selfsteal/certs`). Свой выпуск через ACME на PL отключён.
+- Caddy на PL запущен с `admin off`: после замены сертификата `recv-cert.sh` сам делает `docker restart selfsteal`; после правки Caddyfile нужен
+  ручной `docker restart selfsteal` (reload невозможен). Новую ноду добавляют строкой в `nodes.txt` и публичным
+  ключом в `authorized_keys` с принудительной командой приёма.
+- Проверка: `echo | openssl s_client -connect 217.60.33.160:8445 -servername steal.makefuture.space | openssl x509 -noout -enddate`
+  должна показывать срок, совпадающий с DE.
+- Ввод в действие 7.11.2026: блоки 8444/8445 переведены на общий сертификат (до 3.02.2027), cron поставлен.
 
 ## Память
 

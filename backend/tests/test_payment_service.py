@@ -95,7 +95,7 @@ async def test_amount_mismatch_does_not_activate(caplog):
 
 
 async def test_overpayment_with_commission_is_accepted_and_logged(caplog):
-    """FreeKassa добавляет комиссию плательщику (120 → 127,20 ₽): доступ выдаём, разницу логируем."""
+    """Комиссия плательщику (120 → 127,20 ₽): доступ выдаём, разницу пишем в лог."""
     payment = pending(amount_kopecks=12_000)
     service, _, subscriptions = make_service(payment)
 

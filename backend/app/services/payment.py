@@ -6,7 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.plans import PLANS, Channel, Plan, price_kopecks
-from app.integrations.payments.base import PaymentEvent, PaymentProvider, ReturnUrls
+from app.integrations.payments.base import (
+    PayerInfo,
+    PaymentEvent,
+    PaymentMethod,
+    PaymentProvider,
+    ReturnUrls,
+)
 from app.models import User
 from app.models.payment import PaymentStatus
 from app.repositories.payment import PaymentRepository
@@ -63,7 +69,14 @@ class PaymentService:
         self.subscriptions = subscriptions
         self.users = UserRepository(session)
 
-    async def create_payment(self, user: User, plan: Plan, channel: Channel = Channel.BOT) -> str:
+    async def create_payment(
+        self,
+        user: User,
+        plan: Plan,
+        channel: Channel = Channel.BOT,
+        method: PaymentMethod | None = None,
+        client_ip: str | None = None,
+    ) -> str:
         """Создаёт платёж за тариф и возвращает ссылку на оплату.
 
         Вызывается internal-эндпоинтом, когда пользователь выбрал тариф в боте.
@@ -76,6 +89,9 @@ class PaymentService:
             plan: Выбранный тариф.
             channel: Канал оплаты: от него зависят цена и адреса возврата. Задаётся
                 эндпоинтом (бот или приложение), а не клиентом.
+            method: Способ оплаты, выбранный пользователем; платёжки без выбора его игнорируют.
+            client_ip: Настоящий IP клиента приложения (для бота не нужен: у бота
+                `freekassa_bot_ip`, адрес сервера бота).
 
         Returns:
             Ссылка на страницу оплаты.
@@ -92,11 +108,29 @@ class PaymentService:
             else None
         )
         created = await self.provider.create_payment(
-            payment=payment, description=f"Climb — {info.title}", return_urls=return_urls
+            payment=payment,
+            description=f"Climb — {info.title}",
+            return_urls=return_urls,
+            payer=self._payer(user, channel, method, client_ip),
         )
         await self.payments.set_provider_payment_id(payment, created.provider_payment_id)
         await self.session.commit()
         return created.confirmation_url
+
+    @staticmethod
+    def _payer(
+        user: User, channel: Channel, method: PaymentMethod | None, client_ip: str | None
+    ) -> PayerInfo:
+        """Собирает данные плательщика для платёжки.
+
+        Приложение: настоящая почта пользователя и настоящий IP запроса. Бот: служебная почта
+        `<telegram_id>@telegram.org` и адрес сервера бота (`freekassa_bot_ip`). Адреса вроде
+        127.0.0.1 платёжка сама заменяет на запасной публичный.
+        """
+        if channel == Channel.APP:
+            return PayerInfo(email=user.email or "", ip=client_ip or "", method=method)
+        email = f"{user.telegram_id}@telegram.org" if user.telegram_id else ""
+        return PayerInfo(email=email, ip=settings.freekassa_bot_ip, method=method)
 
     async def handle_event(self, event: PaymentEvent) -> PaidPayment | None:
         """Применяет событие платёжки: отмечает платёж и при оплате продлевает подписку.

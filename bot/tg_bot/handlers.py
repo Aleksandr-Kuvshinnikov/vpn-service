@@ -39,6 +39,7 @@ from tg_bot.callbacks import (
     CB_LEGACY_SUBSCRIPTION,
     CB_MENU,
     CB_MY_SUB,
+    CB_PAY_METHOD_PREFIX,
     CB_PLAN_PREFIX,
     CB_PLANS,
     CB_REFRESH_SUB,
@@ -55,6 +56,7 @@ from tg_bot.keyboards import (
     main_menu,
     no_subscription_menu,
     pay_menu,
+    pay_method_menu,
     plans_menu,
     reset_confirm_menu,
     subscription_menu,
@@ -70,6 +72,7 @@ from tg_bot.texts import (
     TRIAL_ACTIVATED,
     TRIAL_ALREADY_USED,
     UNAVAILABLE,
+    choose_method_text,
     choose_plan_text,
     help_text,
     key_text,
@@ -112,12 +115,16 @@ async def render(event: Event, text: str, markup: InlineKeyboardMarkup) -> bool:
         return True
 
     try:
-        await event.message.edit_text(text, reply_markup=markup, link_preview_options=NO_PREVIEW)
+        await event.message.edit_text(
+            text, reply_markup=markup, link_preview_options=NO_PREVIEW
+        )
     except TelegramBadRequest as e:
         if "message is not modified" in str(e):
             return False
         logger.warning("edit_text failed (%s), sending a new message", e)
-        await event.message.answer(text, reply_markup=markup, link_preview_options=NO_PREVIEW)
+        await event.message.answer(
+            text, reply_markup=markup, link_preview_options=NO_PREVIEW
+        )
 
     return True
 
@@ -127,7 +134,9 @@ async def render_error(event: Event) -> None:
     await render(event, UNAVAILABLE, back_menu())
 
 
-async def load_user(backend: BackendClient, telegram_id: int, username: str | None) -> TelegramUser:
+async def load_user(
+    backend: BackendClient, telegram_id: int, username: str | None
+) -> TelegramUser:
     """Находит или создаёт пользователя бэкенда (флаги trial_available и т. п.).
 
     Заодно передаёт бэкенду актуальный ник (`event.from_user.username`), чтобы тот
@@ -136,7 +145,9 @@ async def load_user(backend: BackendClient, telegram_id: int, username: str | No
     return await backend.register(telegram_id, username)
 
 
-async def load_subscription(backend: BackendClient, telegram_id: int) -> Subscription | None:
+async def load_subscription(
+    backend: BackendClient, telegram_id: int
+) -> Subscription | None:
     """Возвращает подписку или None, если её ещё нет."""
     try:
         return await backend.get_subscription(telegram_id)
@@ -161,7 +172,11 @@ async def show_menu(
     """
     try:
         user = await load_user(backend, tg_user.id, tg_user.username)
-        sub = await load_subscription(backend, tg_user.id) if user.has_remnawave_account else None
+        sub = (
+            await load_subscription(backend, tg_user.id)
+            if user.has_remnawave_account
+            else None
+        )
     except BackendError as e:
         logger.warning("show_menu failed for %s: %r", tg_user.id, e)
         await render_error(event)
@@ -176,7 +191,9 @@ async def show_menu(
     return await render(event, text, main_menu(user.trial_available, docs_available))
 
 
-async def show_no_subscription(event: Event, backend: BackendClient, telegram_id: int) -> bool:
+async def show_no_subscription(
+    event: Event, backend: BackendClient, telegram_id: int
+) -> bool:
     """Экран «Подписки нет»: предлагает триал (если доступен) или тарифы."""
     try:
         user = await load_user(backend, telegram_id, event.from_user.username)
@@ -277,7 +294,9 @@ async def on_legacy_reply_button(message: Message, backend: BackendClient) -> No
     await show_menu(message, backend, message.from_user)
 
 
-async def answer_after(callback: CallbackQuery, action: Callable[[], Awaitable[bool]]) -> None:
+async def answer_after(
+    callback: CallbackQuery, action: Callable[[], Awaitable[bool]]
+) -> None:
     """Выполняет показ экрана и всегда отвечает на callback (иначе у кнопки крутится часики).
 
     Args:
@@ -293,19 +312,25 @@ async def answer_after(callback: CallbackQuery, action: Callable[[], Awaitable[b
 @router.callback_query(F.data == CB_MENU)
 async def on_menu(callback: CallbackQuery, backend: BackendClient) -> None:
     """Кнопка «Назад»: возврат в главное меню."""
-    await answer_after(callback, lambda: show_menu(callback, backend, callback.from_user))
+    await answer_after(
+        callback, lambda: show_menu(callback, backend, callback.from_user)
+    )
 
 
 @router.callback_query(F.data.in_({CB_CONNECT, CB_KEY}))
 async def on_key(callback: CallbackQuery, backend: BackendClient) -> None:
     """Кнопки «Подключиться» и «Мой ключ»: экран с ключом (или предложение триала/тарифа)."""
-    await answer_after(callback, lambda: show_key(callback, backend, callback.from_user.id))
+    await answer_after(
+        callback, lambda: show_key(callback, backend, callback.from_user.id)
+    )
 
 
 @router.callback_query(F.data.in_({CB_MY_SUB, CB_LEGACY_SUBSCRIPTION}))
 async def on_my_sub(callback: CallbackQuery, backend: BackendClient) -> None:
     """Кнопка «Моя подписка» (и такая же кнопка из прежних сообщений)."""
-    await answer_after(callback, lambda: show_my_sub(callback, backend, callback.from_user.id))
+    await answer_after(
+        callback, lambda: show_my_sub(callback, backend, callback.from_user.id)
+    )
 
 
 @router.callback_query(F.data == CB_REFRESH_SUB)
@@ -337,14 +362,17 @@ async def on_refresh_sub(callback: CallbackQuery, backend: BackendClient) -> Non
 @router.callback_query(F.data.in_({CB_PLANS, CB_LEGACY_BUY}))
 async def on_plans(callback: CallbackQuery, backend: BackendClient) -> None:
     """Кнопки «Тарифы» и «Продлить» (и «Купить» из прежних сообщений)."""
-    await answer_after(callback, lambda: show_plans(callback, backend, callback.from_user.id))
+    await answer_after(
+        callback, lambda: show_plans(callback, backend, callback.from_user.id)
+    )
 
 
 @router.callback_query(F.data == CB_HELP)
 async def on_help(callback: CallbackQuery) -> None:
     """Кнопка «Помощь»: инструкция по подключению и контакт поддержки."""
     await answer_after(
-        callback, lambda: render(callback, help_text(settings.support_contact), back_menu())
+        callback,
+        lambda: render(callback, help_text(settings.support_contact), back_menu()),
     )
 
 
@@ -358,7 +386,9 @@ async def on_docs(callback: CallbackQuery) -> None:
 @router.callback_query(F.data == CB_DOWNLOAD)
 async def on_download(callback: CallbackQuery) -> None:
     """Кнопка «Скачать Happ»: ссылки на приложение по платформам."""
-    await answer_after(callback, lambda: render(callback, DOWNLOAD_TEXT, download_menu()))
+    await answer_after(
+        callback, lambda: render(callback, DOWNLOAD_TEXT, download_menu())
+    )
 
 
 @router.callback_query(F.data == CB_TRIAL)
@@ -387,7 +417,9 @@ async def on_reset(callback: CallbackQuery, backend: BackendClient) -> None:
         if sub is None:
             await show_no_subscription(callback, backend, telegram_id)
         else:
-            await render(callback, reset_confirm_text(sub.device_limit), reset_confirm_menu())
+            await render(
+                callback, reset_confirm_text(sub.device_limit), reset_confirm_menu()
+            )
     except BackendError as e:
         logger.warning("on_reset failed for %s: %r", telegram_id, e)
         await render_error(callback)
@@ -416,12 +448,32 @@ async def on_reset_confirmed(callback: CallbackQuery, backend: BackendClient) ->
 
 @router.callback_query(F.data.startswith(CB_PLAN_PREFIX))
 async def on_plan(callback: CallbackQuery, backend: BackendClient) -> None:
-    """Создаёт платёж за выбранный тариф и показывает кнопку «Оплатить».
+    """Выбор тарифа: если платёжка даёт выбор способа оплаты, показывает «СБП» / «Картой»,
+    иначе сразу создаёт платёж и показывает кнопку «Оплатить».
 
     Название и цену берём из свежего списка тарифов бэкенда, а не из callback_data:
     в нём только код тарифа, а цену нельзя доверять данным из кнопки.
     """
     code = callback.data.removeprefix(CB_PLAN_PREFIX)
+    await start_payment(callback, backend, code, method=None)
+
+
+@router.callback_query(F.data.startswith(CB_PAY_METHOD_PREFIX))
+async def on_pay_method(callback: CallbackQuery, backend: BackendClient) -> None:
+    """Выбран способ оплаты («paym:<способ>:<код тарифа>»): создаёт платёж этим способом."""
+    method, _, code = callback.data.removeprefix(CB_PAY_METHOD_PREFIX).partition(":")
+    await start_payment(callback, backend, code, method=method)
+
+
+async def start_payment(
+    callback: CallbackQuery, backend: BackendClient, code: str, method: str | None
+) -> None:
+    """Общий шаг оплаты для выбора тарифа и выбора способа.
+
+    Способ из кнопки сверяется со свежим каталогом бэкенда: кнопка из старого сообщения не
+    должна создать платёж способом, которого уже нет. Если способы есть, а выбран ещё не был,
+    показывается их список.
+    """
     try:
         catalog = await backend.get_plans(callback.from_user.id)
         if not catalog.payments_enabled:
@@ -435,9 +487,22 @@ async def on_plan(callback: CallbackQuery, backend: BackendClient) -> None:
             await render(callback, NO_SUCH_PLAN, back_menu())
             return
 
-        payment = await backend.create_payment(callback.from_user.id, plan.code)
+        if catalog.payment_methods and method not in catalog.payment_methods:
+            # Способ не выбран или кнопка устарела: показываем актуальный список.
+            await render(
+                callback,
+                choose_method_text(plan.title, plan.price_rub),
+                pay_method_menu(plan.code, catalog.payment_methods),
+            )
+            return
+        if not catalog.payment_methods:
+            method = None
+
+        payment = await backend.create_payment(callback.from_user.id, plan.code, method)
     except BackendError as e:
-        logger.warning("on_plan failed for %s (plan %s): %r", callback.from_user.id, code, e)
+        logger.warning(
+            "start_payment failed for %s (plan %s): %r", callback.from_user.id, code, e
+        )
         await render_error(callback)
     else:
         await render(

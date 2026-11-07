@@ -5,6 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel
 
 from app.core.plans import Plan
+from app.integrations.payments.base import PaymentMethod
 
 
 class MeRead(BaseModel):
@@ -84,10 +85,12 @@ class AppPlansRead(BaseModel):
         payments_enabled: Можно ли создавать платежи. Без токена считается осторожно:
             при непустом `APP_PAYMENTS_ONLY_FOR` вернётся False; с токеном — для этого пользователя.
         plans: Тарифы с ценами приложения.
+        payment_methods: Способы оплаты на выбор (СБП первым); пусто — выбора нет.
     """
 
     payments_enabled: bool
     plans: list[AppPlanRead]
+    payment_methods: list[PaymentMethod] = []
 
 
 class AppPaymentCreated(BaseModel):

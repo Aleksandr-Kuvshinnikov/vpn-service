@@ -115,9 +115,10 @@ class Settings(BaseSettings):
     rollypay_base_url: str = "https://rollypay.io"
     rollypay_test: bool = False
     freekassa_merchant_id: str = ""
-    freekassa_secret1: str = ""
+    freekassa_api_key: str = ""
     freekassa_secret2: str = ""
-    freekassa_pay_url: str = "https://pay.fk.money/"
+    freekassa_api_url: str = "https://api.fk.life/v1"
+    freekassa_bot_ip: str = "94.228.166.215"
     freekassa_allowed_ips: str = "168.119.157.136,168.119.60.227,178.154.197.79,51.250.54.238"
 
     @field_validator("payments_only_for")

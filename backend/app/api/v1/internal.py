@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from starlette import status
 
 from app.api.deps import (
+    available_payment_methods,
     get_auth_service,
     get_payment_service,
     get_subscription_service,
@@ -41,6 +42,7 @@ async def list_plans(tg_id: int | None = None) -> PlansRead:
     """
     return PlansRead(
         payments_enabled=settings.payments_allowed_for(tg_id),
+        payment_methods=available_payment_methods(),
         plans=[
             PlanRead(
                 code=code, title=info.title, days=info.days, price_rub=info.price_kopecks // 100
@@ -122,10 +124,11 @@ async def create_new_payment(
 
     Вызывается ботом, когда пользователь выбрал тариф. Подписка здесь не продлевается —
     только после вебхука об оплате. Неизвестный тариф отсекается схемой (422).
-    Пример тела запроса: {"plan": "1m"}; заголовок X-Service-Token обязателен.
+    Пример тела запроса: {"plan": "1m", "method": "sbp"} (method необязателен);
+    заголовок X-Service-Token обязателен.
     Если оплата выключена (`payments_enabled=false`) или недоступна этому пользователю
     (`payments_only_for`) — 503.
     """
 
-    url = await service.create_payment(user=user, plan=body.plan)
+    url = await service.create_payment(user=user, plan=body.plan, method=body.method)
     return PaymentCreated(confirmation_url=url)

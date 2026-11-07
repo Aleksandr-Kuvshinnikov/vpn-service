@@ -108,7 +108,9 @@ class BackendClient:
 
         return resp.json()
 
-    async def register(self, telegram_id: int, username: str | None = None) -> TelegramUser:
+    async def register(
+        self, telegram_id: int, username: str | None = None
+    ) -> TelegramUser:
         """Находит или создаёт пользователя бэкенда по Telegram ID.
 
         Вызывается хендлером /start. По флагам ответа хендлер решает,
@@ -202,7 +204,9 @@ class BackendClient:
         )
         return PlanCatalog.model_validate(resp)
 
-    async def create_payment(self, telegram_id: int, plan: str) -> PaymentLink:
+    async def create_payment(
+        self, telegram_id: int, plan: str, method: str | None = None
+    ) -> PaymentLink:
         """Создаёт платёж за тариф и возвращает ссылку на оплату.
 
         Вызывается хендлером выбора тарифа. Подписка здесь не продлевается:
@@ -212,6 +216,7 @@ class BackendClient:
         Args:
             telegram_id: ID пользователя в Telegram.
             plan: Код тарифа из get_plans ("1m", "3m", ...).
+            method: Способ оплаты из `payment_methods` каталога ("sbp", "card") или None.
 
         Returns:
             Ссылка на страницу оплаты.
@@ -223,7 +228,7 @@ class BackendClient:
         resp = await self._request(
             method="POST",
             path=f"/internal/telegram/{telegram_id}/payments",
-            json={"plan": plan},
+            json={"plan": plan} if method is None else {"plan": plan, "method": method},
         )
         return PaymentLink.model_validate(resp)
 

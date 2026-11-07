@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api.deps import get_optional_user, log_client_version
+from app.api.deps import available_payment_methods, get_optional_user, log_client_version
 from app.core.config import settings
 from app.core.plans import PLANS, Channel, price_kopecks
 from app.models.user import User
@@ -22,6 +22,7 @@ async def list_plans(user: User | None = Depends(get_optional_user)) -> AppPlans
     email = user.email if user is not None else None
     return AppPlansRead(
         payments_enabled=settings.app_payments_allowed_for(email),
+        payment_methods=available_payment_methods(),
         plans=[
             AppPlanRead(
                 code=code,

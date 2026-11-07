@@ -35,6 +35,8 @@ BTN_NO = "❌ Нет"
 BTN_COPY_KEY = "📋 Скопировать ключ"
 BTN_DOWNLOAD = "📲 Скачать Happ"
 BTN_PAY = "Оплатить"
+# Способы оплаты: подписи кнопок (порядок задаёт бэкенд, СБП первым).
+PAY_METHOD_BUTTONS = {"sbp": "СБП", "card": "Картой", "sberpay": "SberPay"}
 BTN_DL_IOS = "🍎 iOS / macOS (App Store)"
 BTN_DL_ANDROID = "🤖 Android (Google Play)"
 BTN_DL_APK = "📦 Android (APK с GitHub)"
@@ -44,7 +46,12 @@ BTN_DL_APPS = "📖 Если приложения нет в App Store"
 
 # Подписи старого нижнего (reply) меню. Оно убрано, но у старых пользователей клавиатура
 # ещё висит в чате: нажатие на неё приходит боту обычным текстом, и мы её снимаем.
-LEGACY_REPLY_BUTTONS = ("📄 Моя подписка", "💳 Тарифы", "❓ Как подключить", "💬 Поддержка")
+LEGACY_REPLY_BUTTONS = (
+    "📄 Моя подписка",
+    "💳 Тарифы",
+    "❓ Как подключить",
+    "💬 Поддержка",
+)
 
 # ── Команды бота (регистрируются через set_my_commands) ──
 COMMANDS = (
@@ -60,9 +67,7 @@ HAPP_ANDROID_URL = "https://play.google.com/store/apps/details?id=com.happproxy"
 HAPP_ANDROID_APK_URL = (
     "https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk"
 )
-HAPP_WINDOWS_URL = (
-    "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"
-)
+HAPP_WINDOWS_URL = "https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe"
 HAPP_SITE_URL = "https://www.happ.su"
 
 SERVERS_HINT = (
@@ -315,6 +320,19 @@ def plans_soon_text(plans: list[Plan], offer_url: str | None = None) -> str:
     """
     prices = "\n".join(f"• {escape(p.title)} — {p.price_rub} ₽" for p in plans)
     return f"💳 <b>Тарифы</b>\n\n{prices}\n\n{PAYMENTS_SOON}{offer_line(offer_url)}"
+
+
+def choose_method_text(title: str, price_rub: int) -> str:
+    """Текст экрана выбора способа оплаты: тариф, цена и вопрос.
+
+    Args:
+        title: Название тарифа из бэкенда; приходит извне, поэтому экранируется.
+        price_rub: Цена в рублях.
+
+    Returns:
+        Текст в HTML-разметке.
+    """
+    return f"{plan_summary(title, price_rub)}\n\nВыберите способ оплаты:"
 
 
 def plan_summary(title: str, price_rub: int) -> str:

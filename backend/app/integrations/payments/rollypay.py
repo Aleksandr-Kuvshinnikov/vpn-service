@@ -9,7 +9,12 @@ from uuid import uuid4
 
 import httpx
 
-from app.integrations.payments.base import CreatedPayment, PaymentEvent, ReturnUrls
+from app.integrations.payments.base import (
+    CreatedPayment,
+    PayerInfo,
+    PaymentEvent,
+    ReturnUrls,
+)
 from app.integrations.payments.exceptions import InvalidWebhook, PaymentProviderError
 from app.models.payment import Payment, PaymentStatus
 
@@ -107,7 +112,11 @@ class RollyPayProvider:
         self._transport = transport
 
     async def create_payment(
-        self, payment: Payment, description: str, return_urls: ReturnUrls | None = None
+        self,
+        payment: Payment,
+        description: str,
+        return_urls: ReturnUrls | None = None,
+        payer: PayerInfo | None = None,
     ) -> CreatedPayment:
         """Создаёт платёж в RollyPay и возвращает ссылку на оплату.
 
@@ -119,6 +128,7 @@ class RollyPayProvider:
             description: Описание для страницы оплаты.
             return_urls: Адреса возврата на этот платёж (`success_redirect_url` и
                 `fail_redirect_url`); None — действуют общие адреса из кабинета.
+            payer: Данные плательщика (RollyPay их не просит, не используются).
 
         Returns:
             ID платежа в RollyPay и ссылка `pay_url`.

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol
 
 from app.models.payment import Payment, PaymentStatus
@@ -39,11 +40,43 @@ class ReturnUrls:
     fail: str
 
 
+class PaymentMethod(StrEnum):
+    """Способ оплаты, который пользователь выбирает в боте или приложении.
+
+    Выбор нужен платёжкам, где способ задаётся при создании заказа (FreeKassa). Остальные
+    платёжки его игнорируют.
+    """
+
+    SBP = "sbp"
+    CARD = "card"
+    SBERPAY = "sberpay"
+
+
+@dataclass(frozen=True)
+class PayerInfo:
+    """Сведения о плательщике, которые платёжка просит при создании заказа.
+
+    Attributes:
+        email: Почта плательщика: настоящая у пользователей приложения,
+            `<telegram_id>@telegram.org` у пользователей бота.
+        ip: IP плательщика: настоящий у приложения, адрес сервера бота у бота.
+        method: Выбранный способ оплаты; None — платёжка выберет по умолчанию.
+    """
+
+    email: str
+    ip: str
+    method: PaymentMethod | None = None
+
+
 class PaymentProvider(Protocol):
     name: str
 
     async def create_payment(
-        self, payment: Payment, description: str, return_urls: ReturnUrls | None = None
+        self,
+        payment: Payment,
+        description: str,
+        return_urls: ReturnUrls | None = None,
+        payer: PayerInfo | None = None,
     ) -> CreatedPayment:
         """Регистрирует платёж в платёжке.
 
@@ -53,6 +86,8 @@ class PaymentProvider(Protocol):
             return_urls: Адреса возврата для этого платежа или None — тогда действуют
                 общие адреса из кабинета платёжки. Платёжка, которая адреса на платёж не
                 принимает, их игнорирует.
+            payer: Почта, IP и способ оплаты плательщика; платёжки, которым они не нужны,
+                игнорируют.
         """
         ...
 

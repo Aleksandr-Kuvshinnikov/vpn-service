@@ -12,6 +12,7 @@ from tg_bot.callbacks import (
     CB_KEY,
     CB_MENU,
     CB_MY_SUB,
+    CB_PAY_METHOD_PREFIX,
     CB_PLAN_PREFIX,
     CB_PLANS,
     CB_REFRESH_SUB,
@@ -50,13 +51,16 @@ from tg_bot.texts import (
     HAPP_IOS_URL,
     HAPP_SITE_URL,
     HAPP_WINDOWS_URL,
+    PAY_METHOD_BUTTONS,
 )
 
 # Telegram принимает в кнопке copy_text не больше 256 символов.
 COPY_TEXT_MAX_LEN = 256
 
 
-def main_menu(trial_available: bool, docs_available: bool = False) -> InlineKeyboardMarkup:
+def main_menu(
+    trial_available: bool, docs_available: bool = False
+) -> InlineKeyboardMarkup:
     """Главное меню под карточкой: навигация по разделам.
 
     Если пробный период ещё доступен, «Попробовать бесплатно» идёт первой кнопкой.
@@ -144,7 +148,9 @@ def key_menu(subscription_url: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     rows = [2]
     if len(subscription_url) <= COPY_TEXT_MAX_LEN:
-        builder.button(text=BTN_COPY_KEY, copy_text=CopyTextButton(text=subscription_url))
+        builder.button(
+            text=BTN_COPY_KEY, copy_text=CopyTextButton(text=subscription_url)
+        )
         rows.insert(0, 1)
     builder.button(text=BTN_DOWNLOAD, callback_data=CB_DOWNLOAD)
     builder.button(text=BTN_BACK, callback_data=CB_MENU)
@@ -230,6 +236,30 @@ def pay_menu(url: str) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def pay_method_menu(plan_code: str, methods: list[str]) -> InlineKeyboardMarkup:
+    """Выбор способа оплаты: по кнопке на способ (СБП первым) и «Назад» к тарифам.
+
+    callback_data — «paym:<способ>:<код тарифа>». Неизвестные способы пропускаются.
+
+    Args:
+        plan_code: Код выбранного тарифа.
+        methods: Способы оплаты из каталога бэкенда в нужном порядке.
+
+    Returns:
+        Inline-клавиатура в один столбец.
+    """
+    builder = InlineKeyboardBuilder()
+    for method in methods:
+        if method in PAY_METHOD_BUTTONS:
+            builder.button(
+                text=PAY_METHOD_BUTTONS[method],
+                callback_data=f"{CB_PAY_METHOD_PREFIX}{method}:{plan_code}",
+            )
+    builder.button(text=BTN_BACK, callback_data=CB_PLANS)
+    builder.adjust(1)
+    return builder.as_markup()
+
+
 def plans_menu(plans: list[Plan]) -> InlineKeyboardMarkup:
     """Меню выбора тарифа: по кнопке на каждый тариф и «Назад» в главное меню.
 
@@ -246,7 +276,8 @@ def plans_menu(plans: list[Plan]) -> InlineKeyboardMarkup:
 
     for plan in plans:
         builder.button(
-            text=f"{plan.title} — {plan.price_rub} ₽", callback_data=f"{CB_PLAN_PREFIX}{plan.code}"
+            text=f"{plan.title} — {plan.price_rub} ₽",
+            callback_data=f"{CB_PLAN_PREFIX}{plan.code}",
         )
 
     builder.button(text=BTN_BACK, callback_data=CB_MENU)

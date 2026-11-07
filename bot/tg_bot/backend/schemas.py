@@ -78,10 +78,13 @@ class PlanCatalog(BaseModel):
         payments_enabled: Можно ли создавать платежи. Если False, бот показывает цены
             без кнопок оплаты и надпись «Оплата скоро появится».
         plans: Тарифы с ценами.
+        payment_methods: Способы оплаты на выбор ("sbp", "card"), СБП первым. Пусто — выбора нет,
+            платёж создаётся сразу после выбора тарифа.
     """
 
     payments_enabled: bool
     plans: list[Plan]
+    payment_methods: list[str] = []
 
 
 class PaymentLink(BaseModel):

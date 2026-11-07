@@ -1,8 +1,9 @@
 """Эндпоинты текущего пользователя приложения: профиль, подписка, пробный период, оплата."""
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 
 from app.api.deps import (
+    get_client_ip,
     get_current_user,
     get_payment_service,
     get_subscription_service,
@@ -140,6 +141,7 @@ async def reset_devices(
     dependencies=[Depends(require_app_payments_enabled)],
 )
 async def create_payment(
+    request: Request,
     body: PaymentCreate,
     user: User = Depends(get_current_user),
     service: PaymentService = Depends(get_payment_service),
@@ -153,5 +155,11 @@ async def create_payment(
     Raises:
         PaymentProviderError: Платёжка не создала платёж (502).
     """
-    url = await service.create_payment(user=user, plan=body.plan, channel=Channel.APP)
+    url = await service.create_payment(
+        user=user,
+        plan=body.plan,
+        channel=Channel.APP,
+        method=body.method,
+        client_ip=get_client_ip(request),
+    )
     return AppPaymentCreated(pay_url=url)

@@ -3,6 +3,7 @@
 from pydantic import BaseModel
 
 from app.core.plans import Plan
+from app.integrations.payments.base import PaymentMethod
 
 
 class PaymentCreate(BaseModel):
@@ -11,9 +12,12 @@ class PaymentCreate(BaseModel):
     Attributes:
         plan: Выбранный тариф. Бот присылает {"plan": "1m"}; неизвестный тариф
             отсекается валидацией (422).
+        method: Способ оплаты ("sbp", "card"), если платёжка даёт выбор; без него
+            платёжка берёт способ по умолчанию (СБП).
     """
 
     plan: Plan
+    method: PaymentMethod | None = None
 
 
 class PaymentCreated(BaseModel):
@@ -51,7 +55,10 @@ class PlansRead(BaseModel):
         payments_enabled: Можно ли создавать платежи. Если False, бот показывает цены
             и надпись «Оплата скоро появится» без кнопок оплаты.
         plans: Тарифы с ценами.
+        payment_methods: Способы оплаты на выбор (СБП первым); пусто — выбора нет и бот сразу
+            создаёт платёж.
     """
 
     payments_enabled: bool
     plans: list[PlanRead]
+    payment_methods: list[PaymentMethod] = []

@@ -16,7 +16,7 @@ from app.integrations.email.base import EmailSender
 from app.integrations.email.console import ConsoleEmailSender
 from app.integrations.email.smtp import SmtpEmailSender
 from app.integrations.email.unisender import UnisenderGoEmailSender
-from app.integrations.payments.base import PaymentProvider
+from app.integrations.payments.base import PaymentMethod, PaymentProvider
 from app.integrations.payments.fake import FakeProvider
 from app.integrations.payments.freekassa import FreeKassaProvider
 from app.integrations.payments.rollypay import RollyPayProvider
@@ -264,20 +264,32 @@ def build_provider(name: str) -> PaymentProvider | None:
     if name == "freekassa":
         if not (
             settings.freekassa_merchant_id
-            and settings.freekassa_secret1
+            and settings.freekassa_api_key
             and settings.freekassa_secret2
         ):
             return None
         return FreeKassaProvider(
             merchant_id=settings.freekassa_merchant_id,
-            secret1=settings.freekassa_secret1,
+            api_key=settings.freekassa_api_key,
             secret2=settings.freekassa_secret2,
-            pay_url=settings.freekassa_pay_url,
+            api_url=settings.freekassa_api_url,
             allowed_ips=tuple(
                 ip.strip() for ip in settings.freekassa_allowed_ips.split(",") if ip.strip()
             ),
+            fallback_ip=settings.freekassa_bot_ip,
         )
     return None
+
+
+def available_payment_methods() -> list[PaymentMethod]:
+    """Способы оплаты, из которых пользователь выбирает в боте и приложении.
+
+    Выбор есть только у FreeKassa (СБП первым, затем карта). У остальных платёжек список пуст,
+    и клиент сразу создаёт платёж без выбора.
+    """
+    if settings.payment_provider == "freekassa":
+        return [PaymentMethod.SBP, PaymentMethod.CARD]
+    return []
 
 
 def get_payment_provider() -> PaymentProvider:

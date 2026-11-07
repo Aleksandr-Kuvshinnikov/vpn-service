@@ -14,6 +14,7 @@ from app.core.security import decode_access_token
 from app.db.session import get_session
 from app.integrations.email.base import EmailSender
 from app.integrations.email.console import ConsoleEmailSender
+from app.integrations.email.postbox import PostboxEmailSender
 from app.integrations.email.smtp import SmtpEmailSender
 from app.integrations.email.unisender import UnisenderGoEmailSender
 from app.integrations.payments.base import PaymentMethod, PaymentProvider
@@ -147,6 +148,17 @@ def build_email_sender() -> EmailSender | None:
             from_name=settings.unisender_from_name,
             base_url=settings.unisender_base_url,
             timeout=settings.unisender_timeout,
+        )
+    if settings.email_sender == "postbox":
+        if not settings.postbox_access_key_id or not settings.postbox_secret_access_key:
+            return None
+        return PostboxEmailSender(
+            access_key_id=settings.postbox_access_key_id,
+            secret_access_key=settings.postbox_secret_access_key,
+            from_email=settings.postbox_from_email,
+            from_name=settings.postbox_from_name,
+            endpoint=settings.postbox_endpoint,
+            timeout=settings.postbox_timeout,
         )
     if settings.email_sender == "smtp":
         if not settings.smtp_host or not settings.smtp_from:

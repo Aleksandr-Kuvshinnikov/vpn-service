@@ -45,8 +45,9 @@ class Settings(BaseSettings):
         email_code_secret: Отдельный секретный ключ для HMAC кодов входа. Если пусто, ключ
             берётся из `jwt_secret`; на сервере задаётся отдельный.
         app_env: «dev» или «prod». ConsoleEmailSender (код в лог) работает только в dev.
-        email_sender: Как отправлять письма с кодами: «console» (dev), «smtp» или «unisender»
-            (HTTPS API Unisender Go). Пусто — отправка не настроена, вход по почте отвечает 503.
+        email_sender: Как отправлять письма с кодами: «console» (dev), «smtp», «unisender»
+            (HTTPS API Unisender Go) или «postbox» (HTTPS API Yandex Cloud Postbox).
+            Пусто — отправка не настроена, вход по почте отвечает 503.
         smtp_host: SMTP-сервер для писем.
         smtp_port: Порт SMTP-сервера.
         smtp_user: Логин SMTP; пусто — без авторизации.
@@ -59,6 +60,12 @@ class Settings(BaseSettings):
         unisender_from_name: Имя отправителя.
         unisender_base_url: Адрес API Unisender Go (по умолчанию goapi.unisender.ru).
         unisender_timeout: Таймаут запроса к Unisender Go, секунды.
+        postbox_access_key_id: Идентификатор статического ключа сервисного аккаунта Postbox.
+        postbox_secret_access_key: Секретная часть статического ключа (секрет).
+        postbox_from_email: Адрес отправителя, подтверждённый в Postbox.
+        postbox_from_name: Имя отправителя.
+        postbox_endpoint: Адрес API Postbox.
+        postbox_timeout: Таймаут запроса к Postbox, секунды.
         telegram_api_url: Адрес Telegram Bot API. Меняется, если api.telegram.org недоступен
             с сервера и запросы идут через свой прокси.
         rollypay_api_key: Ключ API кассы RollyPay (заголовок X-API-Key).
@@ -109,6 +116,12 @@ class Settings(BaseSettings):
     unisender_from_name: str = "Climb"
     unisender_base_url: str = "https://goapi.unisender.ru"
     unisender_timeout: float = 6.0
+    postbox_access_key_id: str = ""
+    postbox_secret_access_key: str = ""
+    postbox_from_email: str = "no-reply@makefuture.space"
+    postbox_from_name: str = "Climb"
+    postbox_endpoint: str = "https://postbox.cloud.yandex.net"
+    postbox_timeout: float = 6.0
     telegram_api_url: str = "https://api.telegram.org"
     rollypay_api_key: str = ""
     rollypay_signing_secret: str = ""

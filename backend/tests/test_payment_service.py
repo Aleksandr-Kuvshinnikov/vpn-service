@@ -94,6 +94,20 @@ async def test_amount_mismatch_does_not_activate(caplog):
     assert "needs manual check" in caplog.text
 
 
+async def test_overpayment_with_commission_is_accepted_and_logged(caplog):
+    """FreeKassa добавляет комиссию плательщику (120 → 127,20 ₽): доступ выдаём, разницу логируем."""
+    payment = pending(amount_kopecks=12_000)
+    service, _, subscriptions = make_service(payment)
+
+    with caplog.at_level("WARNING"):
+        paid = await service.handle_event(paid_event(amount_kopecks=12_720))
+
+    assert paid is not None
+    assert payment.status == PaymentStatus.SUCCEEDED
+    subscriptions.activate_plan.assert_awaited_once()
+    assert "difference 720" in caplog.text
+
+
 async def test_event_without_amount_skips_the_check():
     """Платёжки без суммы в вебхуке (FakeProvider) работают как раньше."""
     service, _, subscriptions = make_service(pending())

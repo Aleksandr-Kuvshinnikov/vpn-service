@@ -194,11 +194,13 @@ class PaymentService:
         # Для поздней оплаты сумма обязательна: доступ по отменённому платежу выдаём только
         # когда её можно сверить.
         unverifiable = late and event.amount_kopecks is None
+        # Меньше нашей цены — отказ. Больше — принимаем: платёжка может добавить комиссию
+        # плательщику (FreeKassa: 120 → 127,20), а переплата доступа не обесценивает.
         mismatch = (
-            event.amount_kopecks is not None and event.amount_kopecks != payment.amount_kopecks
+            event.amount_kopecks is not None and event.amount_kopecks < payment.amount_kopecks
         )
         if mismatch or unverifiable:
-            # Платёжка сообщила об оплате другой суммы (подмена или ошибка на её стороне)
+            # Платёжка сообщила об оплате меньшей суммы (подмена или ошибка на её стороне)
             # либо суммы нет вовсе, а платёж уже отменён.
             logger.error(
                 "Payment %s paid amount %s kopecks differs from expected %s — needs manual check",
@@ -210,6 +212,14 @@ class PaymentService:
 
         if late:
             logger.warning("Payment %s: late payment after cancel, granting access", payment.id)
+        if event.amount_kopecks is not None and event.amount_kopecks > payment.amount_kopecks:
+            logger.warning(
+                "Payment %s: paid %s kopecks, expected %s (difference %s) — accepted",
+                payment.id,
+                event.amount_kopecks,
+                payment.amount_kopecks,
+                event.amount_kopecks - payment.amount_kopecks,
+            )
 
         user = await self.users.get_by_id(payment.user_id)
         await self.payments.mark_succeeded(payment, datetime.now(UTC))

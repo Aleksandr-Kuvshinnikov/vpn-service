@@ -36,6 +36,7 @@ BTN_COPY_KEY = "📋 Скопировать ключ"
 BTN_DOWNLOAD = "📲 Скачать Happ"
 BTN_PAY = "Оплатить"
 # Способы оплаты: подписи кнопок (порядок задаёт бэкенд, СБП первым).
+COMMISSION_NOTE = "Платёжная система добавляет комиссию ~6%"
 PAY_METHOD_BUTTONS = {"sbp": "СБП", "card": "Картой", "sberpay": "SberPay"}
 BTN_DL_IOS = "🍎 iOS / macOS (App Store)"
 BTN_DL_ANDROID = "🤖 Android (Google Play)"
@@ -332,7 +333,7 @@ def choose_method_text(title: str, price_rub: int) -> str:
     Returns:
         Текст в HTML-разметке.
     """
-    return f"{plan_summary(title, price_rub)}\n\nВыберите способ оплаты:"
+    return f"{plan_summary(title, price_rub)}\n\nВыберите способ оплаты:\n<i>{COMMISSION_NOTE}</i>"
 
 
 def plan_summary(title: str, price_rub: int) -> str:

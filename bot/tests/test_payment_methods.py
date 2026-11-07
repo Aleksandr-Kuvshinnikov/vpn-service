@@ -89,6 +89,7 @@ async def test_choosing_a_plan_offers_the_methods_without_creating_a_payment(ren
     backend.create_payment.assert_not_awaited()
     text, markup = rendered[0]
     assert "Выберите способ оплаты" in text
+    assert "добавляет комиссию ~6%" in text
     assert [b[0] for b in buttons(markup)] == ["СБП", "Картой", "⬅️ Назад"]
 
 

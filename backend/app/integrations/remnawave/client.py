@@ -158,6 +158,7 @@ class RemnawaveClient:
         telegram_id: int | None = None,
         description: str | None = None,
         tag: str | None = None,
+        email: str | None = None,
     ) -> RemnawaveUser:
         """Создаёт пользователя в панели с заданным сроком подписки.
 
@@ -177,6 +178,8 @@ class RemnawaveClient:
             description: Заметка в карточке пользователя (у нас — ник и наш ID).
                 Если не указана, поле не отправляется.
             tag: Метка канала (`PanelTag`: BOT или APP). Если не указана, поле не отправляется.
+            email: Полная почта пользователя приложения для карточки в панели.
+                Если не указана, поле не отправляется.
 
         Returns:
             Созданный пользователь.
@@ -200,6 +203,8 @@ class RemnawaveClient:
             body["description"] = description
         if tag is not None:
             body["tag"] = tag
+        if email is not None:
+            body["email"] = email
 
         new_user = await self._request("POST", "/api/users", json=body)
 
@@ -211,6 +216,7 @@ class RemnawaveClient:
         telegram_id: int | None,
         description: str | None,
         tag: str | None = None,
+        email: str | None = None,
     ) -> RemnawaveUser:
         """Обновляет в панели Telegram ID, заметку и метку пользователя.
 
@@ -223,6 +229,7 @@ class RemnawaveClient:
             telegram_id: Telegram ID или None, если менять не нужно.
             description: Заметка в карточке или None, если менять не нужно.
             tag: Метка канала или None, если менять не нужно.
+            email: Почта или None, если менять не нужно.
 
         Returns:
             Обновлённый пользователь из панели.
@@ -238,6 +245,8 @@ class RemnawaveClient:
             body["description"] = description
         if tag is not None:
             body["tag"] = tag
+        if email is not None:
+            body["email"] = email
 
         data = await self._request("PATCH", "/api/users", json=body)
 

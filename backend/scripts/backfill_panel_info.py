@@ -50,14 +50,19 @@ async def main(apply: bool) -> None:
                 print(f"нет в панели: user {user.id} (remnawave_id {user.remnawave_id})")
                 continue
             description = SubscriptionService._panel_description(user)
-            if rw_user.telegram_id == user.telegram_id and rw_user.description == description:
+            email = SubscriptionService._panel_email(user)
+            if (
+                rw_user.telegram_id == user.telegram_id
+                and rw_user.description == description
+                and (email is None or rw_user.email == email)
+            ):
                 continue
-            todo.append((user, rw_user, description))
+            todo.append((user, rw_user, description, email))
 
         print(f"Пользователей с привязкой к панели: {len(users)}; нет в панели: {missing}")
         print(f"К изменению: {len(todo)}, уже в порядке: {len(users) - missing - len(todo)}\n")
         print(f"{'user':>6}{'panel id':>10}  {'сейчас':<28}-> станет")
-        for user, rw_user, description in todo:
+        for user, rw_user, description, _email in todo:
             current = rw_user.description or "—"
             print(f"{user.id:>6}{rw_user.id:>10}  {current:<28}-> {description}")
 
@@ -66,9 +71,9 @@ async def main(apply: bool) -> None:
             return
 
         done = failed = 0
-        for user, rw_user, description in todo:
+        for user, rw_user, description, email in todo:
             try:
-                await client.update_info(rw_user.id, user.telegram_id, description)
+                await client.update_info(rw_user.id, user.telegram_id, description, email=email)
             except RemnawaveError as e:
                 failed += 1
                 print(f"ОШИБКА: user {user.id}: {e!r}")

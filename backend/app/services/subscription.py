@@ -8,7 +8,6 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.email import mask_email
 from app.core.exceptions import DeviceNotFound, SubscriptionNotFound, TrialAlreadyUsed
 from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
@@ -75,9 +74,10 @@ class SubscriptionService:
         """Собирает заметку для карточки пользователя в панели.
 
         По ней поддержка находит человека в панели: «@nick | id 18», для пользователя
-        приложения — «a***@gmail.com | id 18», а без ника и почты — «id 18».
+        приложения — «alex@gmail.com | id 18», а без ника и почты — «id 18».
         Здесь `id` — наш ID пользователя (тот же, что в username панели `user_{id}`).
-        Почта в панели маскируется: полный адрес поддержке не нужен, найти человека можно по id.
+        Почта пишется полностью: поддержка ищет человека по ней в панели. Username панели
+        остаётся `user_{id}` (почта в нём недопустима).
 
         Args:
             user: Пользователь, для которого строится заметка.
@@ -88,8 +88,15 @@ class SubscriptionService:
         if user.telegram_username:
             return f"@{user.telegram_username} | id {user.id}"
         if user.email and user.telegram_id is None:
-            return f"{mask_email(user.email)} | id {user.id}"
+            return f"{user.email} | id {user.id}"
         return f"id {user.id}"
+
+    @staticmethod
+    def _panel_email(user: User) -> str | None:
+        """Почта для поля `email` карточки в панели: только у пользователей приложения."""
+        if user.email and user.telegram_id is None:
+            return user.email
+        return None
 
     @staticmethod
     def panel_tag(user: User) -> PanelTag:
@@ -179,6 +186,7 @@ class SubscriptionService:
                     telegram_id=user.telegram_id,
                     description=self._panel_description(user),
                     tag=self.panel_tag(user),
+                    email=self._panel_email(user),
                 )
 
             except RemnawaveConflict:
@@ -196,7 +204,11 @@ class SubscriptionService:
             # Метку ставим, только если её нет: заданную вручную в панели не перезаписываем.
             tag = self.panel_tag(user) if rw_user.tag is None else None
             await self.remnawave.update_info(
-                rw_user.id, user.telegram_id, self._panel_description(user), tag=tag
+                rw_user.id,
+                user.telegram_id,
+                self._panel_description(user),
+                tag=tag,
+                email=self._panel_email(user),
             )
         except RemnawaveError as e:
             logger.warning("Panel info update for user %s failed: %r", user.id, e)

@@ -128,14 +128,16 @@ def test_normalize_and_mask_email():
     assert mask_email("broken") == "***"
 
 
-def test_panel_description_for_app_user_masks_email():
+def test_panel_description_for_app_user_has_full_email():
     app_user = User(id=18, email="alex@gmail.com")
     tg_user = User(id=19, telegram_id=5, telegram_username="nick")
     nobody = User(id=20, telegram_id=6)
 
     describe = SubscriptionService._panel_description
 
-    assert describe(app_user) == "a***@gmail.com | id 18"
+    assert describe(app_user) == "alex@gmail.com | id 18"
+    assert SubscriptionService._panel_email(app_user) == "alex@gmail.com"
+    assert SubscriptionService._panel_email(tg_user) is None
     assert describe(tg_user) == "@nick | id 19"
     assert describe(nobody) == "id 20"
 

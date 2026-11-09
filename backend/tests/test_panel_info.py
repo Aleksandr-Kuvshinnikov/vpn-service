@@ -132,7 +132,7 @@ async def test_existing_panel_user_is_updated_before_extension():
 
     await service.grant_access(user, 30)
 
-    rw.update_info.assert_awaited_once_with(42, 555, "@alice | id 7", tag="BOT")
+    rw.update_info.assert_awaited_once_with(42, 555, "@alice | id 7", tag="BOT", email=None)
     assert order == ["update_info", "extend"]
 
 
@@ -144,7 +144,7 @@ async def test_expired_panel_user_is_updated_too():
 
     await service.grant_access(user, 30)
 
-    rw.update_info.assert_awaited_once_with(42, 555, "id 7", tag="BOT")
+    rw.update_info.assert_awaited_once_with(42, 555, "id 7", tag="BOT", email=None)
     rw.update_expire_at.assert_awaited_once()
 
 
@@ -181,3 +181,19 @@ def test_remnawave_user_reads_new_fields():
     )
 
     assert (parsed.telegram_id, parsed.description) == (555, "x")
+
+
+async def test_email_is_sent_only_when_given():
+    seen: list[httpx.Request] = []
+    client = make_client(seen)
+    await client.create_user("user_1", NOW, ["squad"], email="a@b.co")
+    await client.update_info(42, None, "a@b.co | id 1", email="a@b.co")
+    await client.update_info(42, None, "id 1")
+
+    assert json.loads(seen[0].content)["email"] == "a@b.co"
+    assert json.loads(seen[1].content) == {
+        "id": 42,
+        "description": "a@b.co | id 1",
+        "email": "a@b.co",
+    }
+    assert "email" not in json.loads(seen[2].content)

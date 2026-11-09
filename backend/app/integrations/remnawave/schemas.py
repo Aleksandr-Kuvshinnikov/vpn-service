@@ -42,6 +42,7 @@ class RemnawaveUser(BaseModel):
         hwid_device_limit: Личный лимит устройств; None, если задан только общий лимит панели.
         telegram_id: Telegram ID, записанный в карточке пользователя; None, если не задан.
         description: Заметка в карточке пользователя; None, если не задана.
+        email: Почта в карточке пользователя; None, если не задана.
         tag: Метка пользователя (`PanelTag` или своя, поставленная вручную); None, если не задана.
     """
 
@@ -55,6 +56,7 @@ class RemnawaveUser(BaseModel):
     hwid_device_limit: int | None = None
     telegram_id: int | None = None
     description: str | None = None
+    email: str | None = None
     tag: str | None = None
 
 

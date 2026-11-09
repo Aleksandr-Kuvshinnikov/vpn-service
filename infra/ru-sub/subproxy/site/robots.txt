@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /paid
+Disallow: /paid-fail
+Disallow: /success
+Disallow: /fail
+Disallow: /api
+Disallow: /files
+Disallow: /email-logo.png
+
+Sitemap: https://makefuture.space/sitemap.xml

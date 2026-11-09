@@ -193,8 +193,8 @@ v=spf1 include:spf.unisender.ru include:spf.postbox.yandexcloud.net ~all
 вида), страница `/download` — `download.html` (версия, размер, SHA-256). Версию для приложения отдаёт
 `GET /api/v1/app/version` из `deploy/release/app_release.json` (`latest`, `min_supported`, `installer_url`,
 `sha256`, `size`); файл читается на каждый запрос, перезапуск не нужен. Порядок выпуска: собрать
-`tool\build_installer.ps1` в climb-app, `scp` файл на ru-sub, сверить `sha256sum`, обновить `download.html` и
-`app_release.json`, `git pull` в `/opt/vpn`, скопировать `download.html` в `/opt/subproxy/site/`. Старые версии
+`tool\build_installer.ps1` в climb-app, `scp` файл на ru-sub, сверить `sha256sum`, обновить `app_release.json`, выполнить `python deploy/release/sync_site.py` (подставит версию, размер и SHA-256 в
+`index.html` и `download.html`), `git pull` в `/opt/vpn`, скопировать `index.html` и `download.html` в `/opt/subproxy/site/`. Старые версии
 на сервере остаются. Текущая: **0.1.1** (минимальная поддерживаемая 0.1.0, принудительного блока нет).
 
 ## Состояние прода на 7.11.2026

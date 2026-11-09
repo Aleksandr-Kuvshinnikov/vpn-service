@@ -61,7 +61,7 @@ makefuture.space {
 
 	# Картинки визитки лежат рядом с index.html. Отдаются только перечисленные файлы по имени
 	# (исходник logo-source.png на сервер не выкладывается и наружу не отдаётся).
-	@assets path /robots.txt /sitemap.xml /logo-mark.png /logo-mark.webp /email-logo.png /favicon.png /favicon.ico /apple-touch-icon.png
+	@assets path /robots.txt /sitemap.xml /og-image.png /logo-mark.png /logo-mark.webp /email-logo.png /favicon.png /favicon.ico /apple-touch-icon.png
 	handle @assets {
 		root * /srv/site
 		header X-Content-Type-Options nosniff

@@ -211,7 +211,29 @@ def subscription_text(telegram_id: int, sub: Subscription) -> str:
         f"{label}: {format_date(sub.expire_at)}\n"
         f"⏳ Осталось: {sub.days_left} дн.\n"
         f"📱 Устройства: {sub.devices_used} из {sub.device_limit}"
+        f"{devices_full_note(sub)}"
     )
+
+
+def devices_full_note(sub: Subscription) -> str:
+    """Предупреждение, если все места под устройства заняты.
+
+    Новое устройство при полном лимите не получит рабочий конфиг (панель отдаёт заглушку), и без
+    подсказки это выглядит как «ничего не работает».
+
+    Args:
+        sub: Подписка пользователя.
+
+    Returns:
+        Текст с переводом строки в начале или пустая строка.
+    """
+    if sub.device_limit > 0 and sub.devices_used >= sub.device_limit:
+        return (
+            "\n\n⚠️ Все места под устройства заняты. Новое устройство не подключится, пока вы не "
+            "освободите место: «🔌 Отключить все устройства» в «Моей подписке» или удаление "
+            "устройства в приложении (Профиль → Мои устройства)."
+        )
+    return ""
 
 
 def key_text(sub: Subscription) -> str:
@@ -237,6 +259,7 @@ def key_text(sub: Subscription) -> str:
     )
     if not is_active(sub):
         text += "\n\n⌛ Подписка закончилась — продлите её в «Тарифах», иначе ключ не заработает."
+    text += devices_full_note(sub)
     return text
 
 

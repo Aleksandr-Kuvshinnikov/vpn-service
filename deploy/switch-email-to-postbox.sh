@@ -17,7 +17,7 @@ cp -p "$ENV_FILE" "$BAK" && echo "Бэкап: $BAK"
 rollback() {
   echo "ОТКАТ: возвращаю $BAK"
   cp -p "$BAK" "$ENV_FILE"
-  (cd /opt/vpn && docker compose up -d --force-recreate backend >/dev/null 2>&1)
+  (cd /opt/vpn && docker compose up -d --build backend >/dev/null 2>&1)
   unset KEY_ID KEY_SECRET
   exit 1
 }
@@ -49,7 +49,7 @@ unset KEY_ID KEY_SECRET
 chmod --reference="$BAK" "$ENV_FILE"
 
 cd /opt/vpn || rollback
-docker compose up -d --force-recreate backend >/dev/null 2>&1 || rollback
+docker compose up -d --build backend >/dev/null 2>&1 || rollback
 for i in $(seq 1 20); do
   curl -sf http://127.0.0.1:8000/api/v1/health >/dev/null && break
   sleep 2
@@ -57,19 +57,24 @@ done
 curl -sf http://127.0.0.1:8000/api/v1/health >/dev/null || { echo "backend не поднялся"; rollback; }
 
 echo "Тестовая отправка на $TEST_TO ..."
-docker exec -e TEST_TO="$TEST_TO" vpn-backend python - <<'PY' || rollback
+# -i обязателен: без него docker exec не передаёт скрипт со stdin, python молча ничего не делает
+# и код возврата 0 (так однажды «успешно» прошла отправка, которой не было).
+OUT=$(docker exec -i -e TEST_TO="$TEST_TO" vpn-backend python - <<'PY'
 import asyncio, os
 from app.api.deps import build_email_sender
 
 async def main():
     sender = build_email_sender()
-    assert sender is not None, "отправитель не собран: проверьте ключи"
+    assert sender is not None, "отправитель не собран: проверьте ключи и версию образа"
     print("отправитель:", type(sender).__name__)
     await sender.send(os.environ["TEST_TO"], "Тест Climb (Postbox)", "Это тестовое письмо. Код: 000000")
-    print("письмо принято Postbox")
+    print("ПИСЬМО_ПРИНЯТО")
 
 asyncio.run(main())
 PY
+)
+echo "$OUT"
+echo "$OUT" | grep -q "ПИСЬМО_ПРИНЯТО" || { echo "Постбокс не принял письмо"; rollback; }
 
-echo "Готово. Проверьте входящие (и «Спам») на $TEST_TO."
-echo "Если письмо не дошло, откат вручную:  cp -p $BAK $ENV_FILE && cd /opt/vpn && docker compose up -d --force-recreate backend"
+echo "Готово: Postbox принял письмо. Проверьте входящие (и «Спам») на $TEST_TO."
+echo "Откат вручную:  cp -p $BAK $ENV_FILE && cd /opt/vpn && docker compose up -d --build backend"

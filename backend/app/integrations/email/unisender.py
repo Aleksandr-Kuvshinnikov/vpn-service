@@ -56,36 +56,43 @@ class UnisenderGoEmailSender:
         self._timeout = timeout
         self._client = client
 
-    def _payload(self, to: str, subject: str, text: str) -> dict:
+    def _payload(self, to: str, subject: str, text: str, html: str | None = None) -> dict:
         """Собирает тело запроса.
 
         Ссылок в письме с кодом нет, поэтому отслеживание не включаем. Флаг skip_unsubscribe
         аккаунту Unisender Go не разрешён (ошибка 1588, нужен allow_skip_unsubscribe), поэтому
         его не передаём: сервис сам добавит служебную ссылку отписки.
         """
+        body = {"plaintext": text}
+        if html is not None:
+            body["html"] = html
         return {
             "message": {
                 "recipients": [{"email": to}],
                 "subject": subject,
                 "from_email": self._from_email,
                 "from_name": self._from_name,
-                "body": {"plaintext": text},
+                "body": body,
+                # Отслеживание отключено: ссылок нет, а пиксель и подмена адресов письму не нужны.
+                "track_links": 0,
+                "track_read": 0,
             }
         }
 
-    async def send(self, to: str, subject: str, text: str) -> None:
-        """Отправляет текстовое письмо.
+    async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
+        """Отправляет письмо: текст и, если есть, HTML-версию.
 
         Args:
             to: Адрес получателя.
             subject: Тема письма.
             text: Текст письма.
+            html: HTML-версия (multipart/alternative); None — письмо только текстовое.
 
         Raises:
             EmailError: Сервис недоступен, отклонил запрос или не принял адрес получателя.
         """
         headers = {"X-API-KEY": self._api_key, "Content-Type": "application/json"}
-        payload = self._payload(to, subject, text)
+        payload = self._payload(to, subject, text, html)
         try:
             if self._client is not None:
                 resp = await self._client.post(

@@ -67,13 +67,14 @@ class SmtpEmailSender:
                 server.login(self._user, self._password)
             server.send_message(message)
 
-    async def send(self, to: str, subject: str, text: str) -> None:
-        """Отправляет текстовое письмо.
+    async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
+        """Отправляет письмо: текст и, если есть, HTML-версию (multipart/alternative).
 
         Args:
             to: Адрес получателя.
             subject: Тема письма.
             text: Текст письма.
+            html: HTML-версия (multipart/alternative); None — письмо только текстовое.
 
         Raises:
             EmailError: Сервер недоступен, отказал или превышен таймаут. Тексты ошибок
@@ -84,6 +85,8 @@ class SmtpEmailSender:
         message["To"] = to
         message["Subject"] = subject
         message.set_content(text)
+        if html is not None:
+            message.add_alternative(html, subtype="html")
         try:
             await asyncio.to_thread(self._send_sync, message)
         except (smtplib.SMTPException, OSError) as e:

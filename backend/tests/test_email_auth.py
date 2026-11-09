@@ -133,10 +133,13 @@ async def test_request_sends_neutral_letter_with_code():
     await service.request_code(EMAIL, IP)
 
     to, subject, text = sender.send.await_args.args
+    html = sender.send.await_args.kwargs["html"]
+    code = sent_code(sender)
     assert to == EMAIL
-    assert subject == "Код для входа в Climb"
-    assert re.fullmatch(r"\d{6}", sent_code(sender))
+    assert subject == f"{code} — код для входа в Climb"
+    assert re.fullmatch(r"\d{6}", code)
     assert "Действует 10 минут" in text
+    assert code in html and "Действует 10 минут" in html
     session.commit.assert_awaited()
 
 
@@ -184,7 +187,7 @@ async def test_slow_send_times_out_as_unavailable(monkeypatch):
 
     from app.services import email_auth
 
-    async def slow(*args):
+    async def slow(*args, **kwargs):
         await asyncio.sleep(5)
 
     monkeypatch.setattr(email_auth, "SEND_DEADLINE", 0.05)

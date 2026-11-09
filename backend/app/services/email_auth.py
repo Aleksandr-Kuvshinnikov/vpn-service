@@ -11,6 +11,7 @@ from app.core.exceptions import EmailDeliveryUnavailable, InvalidCode, RateLimit
 from app.core.security import codes_equal, generate_email_code, hash_email_code
 from app.integrations.email.base import EmailSender
 from app.integrations.email.exceptions import EmailError
+from app.integrations.email.letters import render_login_code
 from app.repositories.email_code import EmailCodeRepository
 from app.services.auth import AuthService, TokenPair
 
@@ -30,12 +31,6 @@ SEND_DEADLINE = 7.0
 
 # События и коды старше этого срока удаляются при очередном запросе кода.
 RETENTION = timedelta(days=1)
-
-LETTER_SUBJECT = "Код для входа в Climb"
-LETTER_TEXT = (
-    "Код для входа в Climb: {code}. Действует 10 минут.\n"
-    "Если вы не запрашивали код, просто проигнорируйте это письмо."
-)
 
 
 class EmailAuthService:
@@ -139,9 +134,10 @@ class EmailAuthService:
         await self.codes.create_code(fix_email, hash_email_code(fix_email, code), now + CODE_TTL)
         await self.codes.add_event("request", fix_email, ip)
 
+        letter = render_login_code(code, int(CODE_TTL.total_seconds() // 60))
         try:
             await asyncio.wait_for(
-                self.sender.send(fix_email, LETTER_SUBJECT, LETTER_TEXT.format(code=code)),
+                self.sender.send(fix_email, letter.subject, letter.text, html=letter.html),
                 timeout=SEND_DEADLINE,
             )
         except TimeoutError:

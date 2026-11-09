@@ -92,7 +92,7 @@ class PostboxEmailSender:
     """Отправляет текстовые письма методом SendEmail Yandex Cloud Postbox.
 
     Ключи и тексты ошибок сервиса в исключения и логи не попадают: в них бывают адреса и
-    фрагменты запроса. Письмо без HTML и без ссылок, отслеживание не используется.
+    фрагменты запроса. Письмо идёт в двух версиях (текст и HTML), отслеживание не используется.
     """
 
     def __init__(
@@ -133,8 +133,13 @@ class PostboxEmailSender:
         self._client = client
         self._now = now or (lambda: datetime.now(UTC))
 
-    def _request(self, to: str, subject: str, text: str) -> tuple[bytes, dict[str, str]]:
+    def _request(
+        self, to: str, subject: str, text: str, html: str | None = None
+    ) -> tuple[bytes, dict[str, str]]:
         """Собирает тело и подписанные заголовки запроса."""
+        message_body = {"Text": {"Data": text, "Charset": "UTF-8"}}
+        if html is not None:
+            message_body["Html"] = {"Data": html, "Charset": "UTF-8"}
         body = json.dumps(
             {
                 "FromEmailAddress": self._from,
@@ -142,7 +147,7 @@ class PostboxEmailSender:
                 "Content": {
                     "Simple": {
                         "Subject": {"Data": subject, "Charset": "UTF-8"},
-                        "Body": {"Text": {"Data": text, "Charset": "UTF-8"}},
+                        "Body": message_body,
                     }
                 },
             },
@@ -175,18 +180,19 @@ class PostboxEmailSender:
         }
         return body, headers
 
-    async def send(self, to: str, subject: str, text: str) -> None:
-        """Отправляет текстовое письмо.
+    async def send(self, to: str, subject: str, text: str, html: str | None = None) -> None:
+        """Отправляет письмо: текст и, если есть, HTML-версию.
 
         Args:
             to: Адрес получателя.
             subject: Тема письма.
             text: Текст письма.
+            html: HTML-версия (multipart/alternative); None — письмо только текстовое.
 
         Raises:
             EmailError: Сервис недоступен или отклонил запрос (адрес, ключ, лимит).
         """
-        body, headers = self._request(to, subject, text)
+        body, headers = self._request(to, subject, text, html)
         try:
             if self._client is not None:
                 resp = await self._client.post(

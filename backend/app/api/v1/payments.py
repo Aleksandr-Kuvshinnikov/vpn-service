@@ -1,6 +1,8 @@
 """Публичные эндпоинты оплаты: вебхук платёжки."""
 
 import logging
+from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -41,21 +43,46 @@ async def notify_payment_received(telegram: TelegramClient, paid: PaidPayment) -
     if paid.telegram_id is None:
         return
 
-    text = f"✅ Оплата получена! Подписка действует до {paid.expire_at:%d.%m.%Y}"
-    reply_markup = None
+    text = f"✅ <b>Оплата получена</b>\n\nПодписка активна до {paid.expire_at:%d.%m.%Y}."
+    rows: list[list[dict]] = []
     if len(paid.subscription_url) <= COPY_TEXT_MAX_LEN:
-        text += "\n\nНажмите «📋 Скопировать ключ», затем в Happ — «+» → «Вставить из буфера»."
-        reply_markup = {
-            "inline_keyboard": [
-                [{"text": "📋 Скопировать ключ", "copy_text": {"text": paid.subscription_url}}],
-                [{"text": "🔑 Мой ключ", "callback_data": "key"}],
+        rows.append(
+            [
+                {
+                    "text": "📋 Скопировать ключ",
+                    "copy_text": {"text": paid.subscription_url},
+                    "style": "primary",
+                }
             ]
-        }
+        )
+    rows.append(
+        [
+            {"text": "🔑 Мой ключ", "callback_data": "key"},
+            {"text": "📲 Как подключить", "callback_data": "howto"},
+        ]
+    )
+    reply_markup = {"inline_keyboard": rows}
 
     try:
-        await telegram.send_message(paid.telegram_id, text, reply_markup)
+        banner = _paid_banner()
+        if banner is not None:
+            await telegram.send_photo(paid.telegram_id, banner, text, reply_markup, "paid.png")
+        else:
+            await telegram.send_message(paid.telegram_id, text, reply_markup)
     except Exception as e:  # любая ошибка: уведомление не должно ничего ломать
         logger.warning("Payment notification to %s failed: %s", paid.telegram_id, e)
+
+
+PAID_BANNER = Path(__file__).resolve().parents[2] / "assets" / "paid.png"
+
+
+@lru_cache(maxsize=1)
+def _paid_banner() -> bytes | None:
+    """Баннер «Оплата получена» (тот же, что в боте); None, если файла нет."""
+    try:
+        return PAID_BANNER.read_bytes()
+    except OSError:
+        return None
 
 
 @router.post("/webhook/{provider}", response_model=None)

@@ -10,10 +10,17 @@ import httpx
 from tg_bot.backend.exceptions import (
     BackendError,
     BackendUnavailable,
+    ChannelBonusAlreadyGranted,
     SubscriptionNotFound,
     TrialAlreadyUsed,
 )
-from tg_bot.backend.schemas import PaymentLink, PlanCatalog, Subscription, TelegramUser
+from tg_bot.backend.schemas import (
+    PaymentLink,
+    PlanCatalog,
+    Stats,
+    Subscription,
+    TelegramUser,
+)
 
 
 def create_backend_http(settings) -> httpx.AsyncClient:
@@ -108,9 +115,7 @@ class BackendClient:
 
         return resp.json()
 
-    async def register(
-        self, telegram_id: int, username: str | None = None
-    ) -> TelegramUser:
+    async def register(self, telegram_id: int, username: str | None = None) -> TelegramUser:
         """Находит или создаёт пользователя бэкенда по Telegram ID.
 
         Вызывается хендлером /start. По флагам ответа хендлер решает,
@@ -231,6 +236,40 @@ class BackendClient:
             json={"plan": plan} if method is None else {"plan": plan, "method": method},
         )
         return PaymentLink.model_validate(resp)
+
+    async def channel_bonus(self, telegram_id: int) -> Subscription:
+        """Выдаёт бонус за подписку на канал (+N дней, один раз).
+
+        Вызывается хендлером «Проверить подписку» после того, как бот убедился через
+        getChatMember, что пользователь подписан на канал.
+
+        Args:
+            telegram_id: ID пользователя в Telegram.
+
+        Returns:
+            Подписка после начисления бонуса.
+
+        Raises:
+            ChannelBonusAlreadyGranted: Бонус уже выдавался (409).
+            BackendUnavailable: Бэкенд или Remnawave недоступны.
+            BackendError: Неожиданный ответ бэкенда.
+        """
+        resp = await self._request(
+            method="POST",
+            path=f"/internal/telegram/{telegram_id}/channel-bonus",
+            errors={409: ChannelBonusAlreadyGranted},
+        )
+        return Subscription.model_validate(resp)
+
+    async def stats(self) -> Stats:
+        """Возвращает сводку по пользователям для команды /stats.
+
+        Raises:
+            BackendUnavailable: Бэкенд недоступен.
+            BackendError: Неожиданный ответ бэкенда.
+        """
+        resp = await self._request(method="GET", path="/internal/telegram/stats")
+        return Stats.model_validate(resp)
 
     async def reset_devices(self, telegram_id: int) -> None:
         """Отключает все устройства пользователя.

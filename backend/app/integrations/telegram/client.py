@@ -1,5 +1,6 @@
 """Асинхронный клиент Telegram Bot API (отправка сообщений) и фабрика для него."""
 
+import json
 import logging
 
 import httpx
@@ -69,6 +70,46 @@ class TelegramClient:
             # `from None`: в цепочке исключений httpx может лежать URL с токеном
             raise TelegramError(f"Telegram request failed: {type(e).__name__}") from None
 
+        self._check(resp)
+
+    async def send_photo(
+        self,
+        chat_id: int,
+        photo: bytes,
+        caption: str,
+        reply_markup: dict | None = None,
+        filename: str = "banner.png",
+    ) -> None:
+        """Отправляет картинку с подписью в HTML-режиме (баннер экрана бота).
+
+        Файл уходит multipart-запросом, поэтому клавиатура передаётся JSON-строкой.
+
+        Args:
+            chat_id: Кому отправить (Telegram ID).
+            photo: Содержимое PNG/JPEG.
+            caption: Подпись (до 1024 символов), HTML-теги Telegram допустимы.
+            reply_markup: Inline-клавиатура в формате Bot API или None.
+            filename: Имя файла в запросе (Telegram по нему определяет тип).
+
+        Raises:
+            TelegramError: Сеть недоступна, таймаут или Telegram вернул ошибку.
+        """
+        data: dict = {"chat_id": str(chat_id), "caption": caption, "parse_mode": "HTML"}
+        if reply_markup is not None:
+            data["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+
+        try:
+            resp = await self.http.post(
+                "sendPhoto", data=data, files={"photo": (filename, photo, "image/png")}
+            )
+        except httpx.HTTPError as e:
+            raise TelegramError(f"Telegram request failed: {type(e).__name__}") from None
+
+        self._check(resp)
+
+    @staticmethod
+    def _check(resp: httpx.Response) -> None:
+        """Бросает `TelegramError`, если Telegram ответил не `ok`."""
         try:
             data = resp.json()
         except ValueError:

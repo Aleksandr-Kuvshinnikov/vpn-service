@@ -7,15 +7,17 @@ from app.api.deps import (
     get_payment_service,
     get_subscription_service,
     get_telegram_user,
+    get_user_repository,
     require_payments_enabled,
     verify_service_token,
 )
 from app.core.config import settings
 from app.core.plans import PLANS
 from app.models.user import User
+from app.repositories.user import UserRepository
 from app.schemas.payment import PaymentCreate, PaymentCreated, PlanRead, PlansRead
 from app.schemas.subscription import SubscriptionRead
-from app.schemas.telegram import TelegramUserCreate, TelegramUserRead
+from app.schemas.telegram import StatsRead, TelegramUserCreate, TelegramUserRead
 from app.services.auth import AuthService
 from app.services.payment import PaymentService
 from app.services.subscription import SubscriptionService
@@ -62,9 +64,31 @@ async def get_or_create_user(
         telegram_id=user.telegram_id,
         trial_available=user.trial_used_at is None,
         has_remnawave_account=user.remnawave_id is not None,
+        channel_bonus_available=user.channel_bonus_at is None,
     )
 
     return tg_user
+
+
+@router.get("/stats")
+async def stats(repo: UserRepository = Depends(get_user_repository)) -> StatsRead:
+    """Сводка по пользователям для команды /stats в боте: только счётчики."""
+    return StatsRead(**await repo.count_stats())
+
+
+@router.post(
+    "/{tg_id}/channel-bonus", response_model=SubscriptionRead, status_code=status.HTTP_201_CREATED
+)
+async def grant_channel_bonus(
+    user: User = Depends(get_telegram_user),
+    service: SubscriptionService = Depends(get_subscription_service),
+):
+    """Выдаёт бонус за подписку на канал (+N дней, один раз на пользователя).
+
+    Подписку на канал бот уже проверил через getChatMember. Повторный вызов — 409.
+    """
+    rw_user = await service.grant_channel_bonus(user)
+    return await service.describe(user, rw_user)
 
 
 @router.post("/{tg_id}/trial", response_model=SubscriptionRead, status_code=status.HTTP_201_CREATED)

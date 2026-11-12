@@ -8,7 +8,12 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import DeviceNotFound, SubscriptionNotFound, TrialAlreadyUsed
+from app.core.exceptions import (
+    ChannelBonusAlreadyGranted,
+    DeviceNotFound,
+    SubscriptionNotFound,
+    TrialAlreadyUsed,
+)
 from app.core.plans import PLANS, Plan
 from app.integrations.remnawave.client import RemnawaveClient
 from app.integrations.remnawave.exceptions import RemnawaveConflict, RemnawaveError
@@ -140,6 +145,42 @@ class SubscriptionService:
 
         await self.session.commit()
 
+        return rw_user
+
+    async def grant_channel_bonus(self, user: User) -> RemnawaveUser:
+        """Выдаёт бонус за подписку на канал: +`channel_bonus_days` к подписке.
+
+        Подписку на канал проверяет бот (через getChatMember), здесь только выдача.
+        Бонус один на пользователя. Строка пользователя берётся под блокировку
+        (`SELECT … FOR UPDATE`): второе нажатие ждёт первого и затем видит отметку
+        `channel_bonus_at`. Доступ в панели выдаётся до отметки в БД: если панель упала,
+        отметка не сохранится и пользователь сможет повторить. Если подписки нет,
+        `grant_access` создаст её на срок бонуса; действующую продлит от даты окончания.
+
+        Args:
+            user: Пользователь бота.
+
+        Returns:
+            Пользователь панели с новой датой окончания.
+
+        Raises:
+            ChannelBonusAlreadyGranted: Бонус уже выдавался.
+            RemnawaveError: Ошибка при обращении к панели.
+        """
+        now = datetime.now(UTC)
+        user = await self.users.lock(user)
+        if user.channel_bonus_at is not None:
+            raise ChannelBonusAlreadyGranted()
+
+        rw_user = await self.grant_access(user=user, days=self.settings.channel_bonus_days)
+        await self.users.mark_channel_bonus(user, now)
+        await self.session.commit()
+        logger.info(
+            "Channel bonus granted: user %s, +%s days, expires %s",
+            user.id,
+            self.settings.channel_bonus_days,
+            rw_user.expire_at.isoformat(),
+        )
         return rw_user
 
     async def grant_access(self, user: User, days: int) -> RemnawaveUser:

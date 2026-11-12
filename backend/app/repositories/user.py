@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
@@ -64,6 +64,59 @@ class UserRepository:
         """
         user.trial_used_at = at
         await self.session.flush()
+
+    async def lock(self, user: User) -> User:
+        """Перечитывает пользователя с блокировкой строки (`SELECT … FOR UPDATE`).
+
+        Второй параллельный запрос ждёт, пока первый закоммитит, и затем видит уже
+        обновлённые флаги: так защищаются одноразовые выдачи (бонус за канал).
+
+        Args:
+            user: Пользователь (нужен только его `id`).
+
+        Returns:
+            Тот же пользователь, но с актуальными полями и под блокировкой до конца транзакции.
+        """
+        locked = await self.session.scalar(select(User).where(User.id == user.id).with_for_update())
+        return locked if locked is not None else user
+
+    async def mark_channel_bonus(self, user: User, at: datetime) -> None:
+        """Фиксирует, что пользователю выдан бонус за подписку на канал.
+
+        Args:
+            user: Пользователь.
+            at: Момент выдачи.
+        """
+        user.channel_bonus_at = at
+        await self.session.flush()
+
+    async def count_stats(self) -> dict[str, int]:
+        """Считает сводку по пользователям для /stats в боте.
+
+        Returns:
+            Словарь: всего пользователей, из бота, из приложения, с пробным периодом,
+            с бонусом за канал, с аккаунтом в панели.
+        """
+        row = (
+            await self.session.execute(
+                select(
+                    func.count(User.id),
+                    func.count(User.telegram_id),
+                    func.count(User.email),
+                    func.count(User.trial_used_at),
+                    func.count(User.channel_bonus_at),
+                    func.count(User.remnawave_id),
+                )
+            )
+        ).one()
+        return {
+            "users": row[0],
+            "bot_users": row[1],
+            "app_users": row[2],
+            "trials": row[3],
+            "channel_bonuses": row[4],
+            "with_panel_account": row[5],
+        }
 
     async def get_by_telegram_id(self, telegram_id: int) -> User | None:
         return await self.session.scalar(select(User).where(User.telegram_id == telegram_id))

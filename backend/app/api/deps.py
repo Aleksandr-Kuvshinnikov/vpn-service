@@ -40,6 +40,11 @@ async def get_auth_service(session: AsyncSession = Depends(get_session)) -> Auth
     return AuthService(session)
 
 
+async def get_user_repository(session: AsyncSession = Depends(get_session)) -> UserRepository:
+    """Создаёт `UserRepository` на сессии текущего запроса (для сводок без сервиса)."""
+    return UserRepository(session)
+
+
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
     session: AsyncSession = Depends(get_session),

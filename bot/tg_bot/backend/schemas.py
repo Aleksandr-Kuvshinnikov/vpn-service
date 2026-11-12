@@ -15,12 +15,25 @@ class TelegramUser(BaseModel):
         trial_available: Пробный период ещё не использован — показываем кнопку триала.
         has_remnawave_account: Есть запись в панели (подписка была или есть).
             Активна ли она сейчас — этот флаг не говорит.
+        channel_bonus_available: Бонус за подписку на канал ещё не выдавался.
     """
 
     id: int
     telegram_id: int
     trial_available: bool
     has_remnawave_account: bool
+    channel_bonus_available: bool = True
+
+
+class Stats(BaseModel):
+    """Сводка для /stats (GET /internal/telegram/stats): только счётчики."""
+
+    users: int
+    bot_users: int
+    app_users: int
+    trials: int
+    channel_bonuses: int
+    with_panel_account: int
 
 
 class Subscription(BaseModel):

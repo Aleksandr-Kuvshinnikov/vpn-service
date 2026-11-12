@@ -25,6 +25,9 @@ class Settings(BaseSettings):
             меняется, если api.telegram.org недоступен с сервера и запросы идут через свой прокси.
         healthcheck_url: Адрес для пинга «я жив» раз в минуту (heartbeat-монитор, например
             UptimeRobot). Пусто — бот ничего не пингует.
+        bonus_channel: Канал для бонуса «+N дней за подписку» в виде `@имя_канала`. Бот должен
+            быть администратором канала (иначе getChatMember не отвечает). Пусто — бонус выключен.
+        admin_ids: Telegram ID администраторов через запятую: им доступна команда /stats.
     """
 
     bot_token: str
@@ -35,7 +38,24 @@ class Settings(BaseSettings):
     docs_privacy_url: str | None = None
     telegram_api_url: str = "https://api.telegram.org"
     healthcheck_url: str = ""
+    bonus_channel: str = ""
+    admin_ids: str = ""
     model_config = SettingsConfigDict(env_file=BOT_ENV)
+
+    @property
+    def bonus_channel_url(self) -> str:
+        """Ссылка на канал для кнопки «Открыть канал»."""
+        return f"https://t.me/{self.bonus_channel.lstrip('@')}"
+
+    @property
+    def admin_id_set(self) -> set[int]:
+        """ID администраторов (неразборчивые значения пропускаются)."""
+        result: set[int] = set()
+        for part in self.admin_ids.split(","):
+            part = part.strip()
+            if part.lstrip("-").isdigit():
+                result.add(int(part))
+        return result
 
 
 settings = Settings()

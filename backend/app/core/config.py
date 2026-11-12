@@ -91,6 +91,7 @@ class Settings(BaseSettings):
     remnawave_squad_uuid: str
     remnawave_timeout: float = 10.0
     trial_days: int = 5
+    channel_bonus_days: int = 5
     internal_api_token: str
     payment_provider: str  # без значения по умолчанию: забытый "fake" открыл бы вебхук всем
     bot_token: str

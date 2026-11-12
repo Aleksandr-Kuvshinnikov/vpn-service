@@ -13,6 +13,10 @@ class TrialAlreadyUsed(AppError):
     """Пробный период пользователя уже был активирован."""
 
 
+class ChannelBonusAlreadyGranted(AppError):
+    """Бонус за подписку на канал этому пользователю уже выдан."""
+
+
 class SubscriptionNotFound(AppError):
     """У пользователя нет подписки (он ещё не создан в Remnawave)."""
 

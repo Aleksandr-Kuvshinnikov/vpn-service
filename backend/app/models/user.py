@@ -22,6 +22,9 @@ class User(Base):
         trial_used_at: Когда активирован пробный период; None — ещё не использовался.
         telegram_username: Ник в Telegram без «@» (до 32 символов); None, если ника нет или он
             ещё не передавался. Нужен, чтобы поддержка узнавала человека в панели.
+        channel_bonus_at: Когда выдан бонус за подписку на канал; None — ещё не выдавался.
+            Бонус один на пользователя (строка на telegram_id уникальна), выдача идёт под
+            блокировкой строки, поэтому двойное нажатие не даст второй выдачи.
     """
 
     __tablename__ = "users"
@@ -36,3 +39,4 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     trial_used_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))
+    channel_bonus_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True))

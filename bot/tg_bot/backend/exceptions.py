@@ -29,6 +29,13 @@ class TrialAlreadyUsed(BackendError):
     """
 
 
+class ChannelBonusAlreadyGranted(BackendError):
+    """Бонус за подписку на канал уже выдан.
+
+    Бросается в BackendClient.channel_bonus при ответе 409.
+    """
+
+
 class SubscriptionNotFound(BackendError):
     """У пользователя нет подписки.
 

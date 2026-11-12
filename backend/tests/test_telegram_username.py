@@ -162,7 +162,11 @@ def test_users_endpoint_passes_username_to_the_service():
     service = SimpleNamespace(
         get_or_create_by_telegram=AsyncMock(
             return_value=SimpleNamespace(
-                id=1, telegram_id=555, trial_used_at=None, remnawave_id=None
+                id=1,
+                telegram_id=555,
+                trial_used_at=None,
+                remnawave_id=None,
+                channel_bonus_at=None,
             )
         )
     )

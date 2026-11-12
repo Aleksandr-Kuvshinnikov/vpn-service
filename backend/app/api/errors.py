@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions import (
+    ChannelBonusAlreadyGranted,
     DeviceNotFound,
     EmailDeliveryUnavailable,
     InvalidCode,
@@ -66,6 +67,15 @@ async def trial_already_used(request: Request, exc: TrialAlreadyUsed) -> JSONRes
     """Возвращает 409: пробный период уже был активирован."""
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT, content={"detail": "Trial already used"}
+    )
+
+
+async def channel_bonus_already_granted(
+    request: Request, exc: ChannelBonusAlreadyGranted
+) -> JSONResponse:
+    """Возвращает 409: бонус за подписку на канал уже выдан."""
+    return JSONResponse(
+        status_code=status.HTTP_409_CONFLICT, content={"detail": "Channel bonus already granted"}
     )
 
 
@@ -134,6 +144,7 @@ def register_exceptions_handlers(app: FastAPI) -> None:
     app.add_exception_handler(EmailDeliveryUnavailable, email_delivery_unavailable)
     app.add_exception_handler(InvalidToken, invalid_token_handler)
     app.add_exception_handler(TrialAlreadyUsed, trial_already_used)
+    app.add_exception_handler(ChannelBonusAlreadyGranted, channel_bonus_already_granted)
     app.add_exception_handler(SubscriptionNotFound, subscription_not_found)
     app.add_exception_handler(DeviceNotFound, device_not_found)
     app.add_exception_handler(RemnawaveError, remnawave_error)

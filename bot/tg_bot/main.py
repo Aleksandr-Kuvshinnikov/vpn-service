@@ -8,12 +8,12 @@ from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonCommands
 
 from tg_bot import handlers
 from tg_bot.backend.client import BackendClient, create_backend_http
 from tg_bot.config import settings
-from tg_bot.texts import COMMANDS
+from tg_bot.texts import BOT_DESCRIPTION, BOT_NAME, BOT_SHORT_DESCRIPTION, COMMANDS
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -21,24 +21,33 @@ logger = logging.getLogger(__name__)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-async def register_commands(bot: Bot) -> None:
-    """Регистрирует команды бота (/start, /menu), чтобы они появились в меню Telegram.
+async def setup_profile(bot: Bot) -> None:
+    """Выставляет профиль бота: название, описания, команды и кнопку меню.
 
-    Сбой не критичен: бот работает и без списка команд, поэтому ошибка только логируется.
+    Перед каждым вызовом сравнивает с текущим значением: setMyName и описания Telegram
+    ограничивает по частоте, а бот перезапускается при каждом деплое. Сбой не критичен:
+    бот работает и без профиля, ошибка только логируется.
     """
     try:
-        await bot.set_my_commands(
-            [BotCommand(command=name, description=text) for name, text in COMMANDS]
-        )
+        if (await bot.get_my_name()).name != BOT_NAME:
+            await bot.set_my_name(BOT_NAME)
+        if (await bot.get_my_short_description()).short_description != BOT_SHORT_DESCRIPTION:
+            await bot.set_my_short_description(BOT_SHORT_DESCRIPTION)
+        if (await bot.get_my_description()).description != BOT_DESCRIPTION:
+            await bot.set_my_description(BOT_DESCRIPTION)
+        commands = [BotCommand(command=name, description=text) for name, text in COMMANDS]
+        if await bot.get_my_commands() != commands:
+            await bot.set_my_commands(commands)
+        await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
     except TelegramAPIError as e:
-        logger.warning("set_my_commands failed: %s", e)
+        logger.warning("setup_profile failed: %s", e)
 
 
 HEARTBEAT_INTERVAL = 60.0
 
 
 async def heartbeat(url: str, interval: float = HEARTBEAT_INTERVAL) -> None:
-    """Раз в минуту пингует heartbeat-монитор: пока пинги идут, процесс бота и его цикл событий живы.
+    """Раз в минуту пингует heartbeat-монитор: пока пинги идут, бот и его цикл событий живы.
 
     Сбой пинга не должен влиять на бота, поэтому ошибка только логируется (один раз подряд,
     чтобы не засорять журнал, пока монитор недоступен).
@@ -75,7 +84,7 @@ async def main():
     dp["backend"] = BackendClient(http)
 
     dp.include_router(handlers.router)
-    await register_commands(bot)
+    await setup_profile(bot)
     ping = None
     if settings.healthcheck_url:
         ping = asyncio.create_task(heartbeat(settings.healthcheck_url))

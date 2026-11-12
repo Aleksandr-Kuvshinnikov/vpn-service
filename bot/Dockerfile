@@ -12,6 +12,7 @@ COPY requirements.prod.txt .
 RUN pip install -r requirements.prod.txt
 
 COPY tg_bot ./tg_bot
+COPY assets ./assets
 
 USER app
 

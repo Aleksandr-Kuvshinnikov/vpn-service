@@ -7,7 +7,6 @@ Bot API 9.4; старые клиенты показывают обычные к�
 """
 
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
-
 from tg_bot.backend.schemas import Plan
 from tg_bot.callbacks import (
     CB_BONUS,

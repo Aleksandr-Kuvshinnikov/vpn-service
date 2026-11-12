@@ -6,7 +6,6 @@
 """
 
 import httpx
-
 from tg_bot.backend.exceptions import (
     BackendError,
     BackendUnavailable,

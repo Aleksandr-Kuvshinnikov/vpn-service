@@ -9,7 +9,6 @@ from aiogram.client.telegram import TelegramAPIServer
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BotCommand, MenuButtonCommands
-
 from tg_bot import handlers
 from tg_bot.backend.client import BackendClient, create_backend_http
 from tg_bot.config import settings

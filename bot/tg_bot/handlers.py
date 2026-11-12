@@ -22,7 +22,6 @@ from aiogram.types import (
     ReplyKeyboardRemove,
     User,
 )
-
 from tg_bot.backend.client import BackendClient
 from tg_bot.backend.exceptions import (
     BackendError,
